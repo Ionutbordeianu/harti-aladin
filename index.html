@@ -99,6 +99,16 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
 #mgpanel header button:hover{color:var(--ink)}
 #mgwrap{overflow-y:auto;position:relative}
 #mgc{display:block;width:100%}
+#mgpanel #mgtabs{display:flex;gap:4px;margin-left:10px;align-self:center}
+#mgpanel #mgtabs button{all:unset;cursor:pointer;font:12px var(--body);padding:3px 9px;border:1px solid var(--line);border-radius:4px;color:var(--muted);margin:0}
+#mgpanel #mgtabs button[aria-pressed=true]{color:var(--ink);background:rgba(255,255,255,.10);border-color:var(--muted)}
+#sndwrap{display:none;flex-wrap:wrap;gap:8px 14px;overflow-y:auto;padding:0 12px 10px}
+#sndread{flex:1 1 100%;padding:4px 2px;min-height:22px;font:12px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
+#sndwrap .sndc{flex:1 1 520px;min-width:300px;position:relative}#sndtip{position:absolute;display:none;pointer-events:none;background:rgba(17,20,23,.93);color:#e6ecef;font:12px/1.4 var(--mono);padding:6px 9px;border-radius:7px;white-space:nowrap;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.35)}#sndc{display:block;width:100%}
+#sndidx{flex:0 1 340px;font:12px var(--mono);color:var(--muted)}#sndidx table{border-collapse:collapse;width:100%}
+#sndidx td{padding:3px 6px;border-bottom:1px solid var(--line)}#sndidx td:last-child{text-align:right;color:var(--ink);white-space:nowrap}
+#sndidx .sndnote{font:11px var(--body);line-height:1.45;margin:8px 2px}
+
 #mgread{padding:4px 14px;min-height:22px;font:12px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
 .msg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:3;background:rgba(15,20,24,.92);border:1px solid var(--line);border-radius:8px;padding:12px 16px;max-width:380px;text-align:center;display:none}
 @media (max-width:760px){
@@ -134,8 +144,8 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
       <label class="tg"><input type="checkbox" id="optCities"> Valori la stațiile meteo ANM</label>
       <label class="tg"><input type="checkbox" id="optHill" checked> Relief umbrit</label>
       <div class="row"><label for="opac">Opacitate</label><input type="range" id="opac" min="20" max="100" step="5" value="75"><b id="opacv">75%</b></div>
-      <div class="row"><label for="bcol">Contur</label><select id="bcol"><option value="#111417">negru</option><option value="#ffffff">alb</option><option value="#d6e02a">galben</option><option value="#3fe05a">verde</option></select></div>
-      <div class="row"><label for="basemap">Hartă</label><select id="basemap"><option value="dark">întunecată</option><option value="positron">luminoasă</option><option value="liberty">detaliată</option></select></div>
+      <div class="row"><label for="bcol">Contur</label><select id="bcol" autocomplete="off"><option value="#111417" selected>negru</option><option value="#ffffff">alb</option><option value="#d6e02a">galben</option><option value="#3fe05a">verde</option></select></div>
+      <div class="row"><label for="basemap">Hartă</label><select id="basemap" autocomplete="off"><option value="dark">întunecată</option><option value="positron">luminoasă</option><option value="liberty" selected>detaliată</option></select></div>
     </div>
     <p class="note">Zoom cu rotița sau cu + / −. Localitățile, limitele de județ și apele apar pe măsură ce mărești. Treci cu mouse-ul = valoarea parametrului ales. Click dreapta = toate valorile din punct (Esc sau click închide).</p>
     <p class="note">Click pe hartă = meteograma punctului (evoluția pe 66 de ore). La hărțile de altitudine, liniile albe sunt izohipsele nivelului ales.</p>
@@ -151,8 +161,8 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
       <div id="tip"></div>
       <div id="loading">Se încarcă…</div>
       <div class="msg" id="msg"></div>
-      <div id="mgpanel" role="dialog" aria-label="Meteogramă"><header><h3 id="mgtitle"></h3><span id="mgsub"></span><button id="mgclose" aria-label="Închide meteograma">×</button></header>
-        <div id="mgread">Treci cu mouse-ul peste grafic pentru valorile fiecărei ore.</div><div id="mgwrap"><canvas id="mgc"></canvas></div></div>
+      <div id="mgpanel" role="dialog" aria-label="Meteogramă"><header><h3 id="mgtitle"></h3><span id="mgsub"></span><div id="mgtabs" role="group" aria-label="Ce arată panoul"><button data-t="mg" aria-pressed="true">Meteogramă</button><button data-t="snd" aria-pressed="false">Sondaj</button></div><button id="mgclose" aria-label="Închide meteograma">×</button></header>
+        <div id="mgread">Treci cu mouse-ul peste grafic pentru valorile fiecărei ore.</div><div id="mgwrap"><canvas id="mgc"></canvas></div><div id="sndwrap"><div id="sndread"></div><div class="sndc"><canvas id="sndc"></canvas><div id="sndtip"></div></div><div id="sndidx"></div></div></div>
     </div>
     <div class="bottom">
       <div class="legend"><span class="ttl" id="legttl"></span><canvas id="leg"></canvas></div>
@@ -488,6 +498,10 @@ function addOurLayers(){const st=map.getStyle();const {raster,vec}=anchorIds(st)
   layout:{'icon-image':'arrow','icon-rotate':['get','rot'],'icon-rotation-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['get','sp'],0,0.45,30,0.7,80,1,200,1.2]}},vec));
  map.addSource('ro',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:ROLINE[0]}}});
  map.addLayer({id:'ro-border',type:'line',source:'ro',paint:{'line-color':bcol.value,'line-width':['interpolate',['linear'],['zoom'],4,1.4,8,2.6],'line-opacity':0.95}},vec);
+ // granița României apare o singură dată: linia proprie (ro-border); din harta de bază se ascunde segmentul româniei
+ for(const l of map.getStyle().layers){if(l['source-layer']!=='boundary'||l.type!=='line')continue;
+  const nf=['any',['!=',['get','admin_level'],2],['all',['!=',['coalesce',['get','adm0_l'],''],'ROU'],['!=',['coalesce',['get','adm0_r'],''],'ROU']]];
+  try{map.setFilter(l.id,l.filter?['all',l.filter,nf]:nf)}catch(e){}}
  map.addSource('pt',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  map.addLayer({id:'pt',type:'circle',source:'pt',paint:{'circle-radius':6,'circle-color':'#5cc8d6','circle-stroke-color':'#0f1418','circle-stroke-width':2}});
  map.addSource('vals',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -644,7 +658,7 @@ async function update(){const my=++reqId;const h=HOURS[idx];slider.value=idx;
  loading.style.display='block';loading.textContent=(cur.acc&&intN()!==1)?'Se adună precipitațiile…':'Se încarcă…';
  const dim=setTimeout(()=>{if(my===reqId&&map&&map.getLayer('wx'))map.setPaintProperty('wx','raster-opacity',0.15)},700);
  try{const d=await loadHour(h);const r=await fieldFor(cur,idx,d);if(my!==reqId)return;
-  lastData=d;chips(d);if(tipAt)showTipAt(tipAt.lon,tipAt.lat);if(hovAt)showHovAt(hovAt.lon,hovAt.lat);
+  lastData=d;chips(d);if(window.sndOnTime)sndOnTime();if(tipAt)showTipAt(tipAt.lon,tipAt.lat);if(hovAt)showHovAt(hovAt.lon,hovAt.lat);
   if(r.err){msgEl.textContent=r.err;msgEl.style.display='block';lastField=new Float32Array(W*H).fill(-1e9);curScale=effScale(cur,lastField);curAux=null}
   else{msgEl.style.display='none';lastField=r.f;curAux=r;curScale=effScale(cur,r.f)}
   if(OBS||cur.daily)chipsDaily();legend();await refreshLayers();loading.style.display='none';clearTimeout(dim);if(map&&map.getLayer('wx'))map.setPaintProperty('wx','raster-opacity',+opac.value/100);
@@ -671,7 +685,7 @@ new ResizeObserver(()=>legend()).observe(lg);
 // verifică la 10 minute dacă scriptul a adus o rulare nouă
 setInterval(()=>{const R0=(window.ALARO_RUNS||[])[0],key=R0?R0.run+R0.updated:'';const onLatest=!R0||RUNSEL===R0.run;
  loadScript('data/runs.js?t='+Date.now()).then(()=>{const N=(window.ALARO_RUNS||[])[0];if(N&&N.run+N.updated!==key){if(onLatest)location.reload();else buildRunSel()}}).catch(()=>{})},600000);
-{const tq=+new URLSearchParams(location.search).get('t');if(OBS&&!tq){idx=HOURS.length-1}else if(tq){let bd=1e18;HOURS.forEach((h,n)=>{const d=Math.abs(validAt(h).getTime()-tq);if(d<bd){bd=d;idx=n}})}else{const now=Date.now();const k=HOURS.findIndex(h=>validAt(h).getTime()>=now);idx=k<0?0:k}}
+{const tq=+new URLSearchParams(location.search).get('t');if(OBS&&!tq){const lim=Date.now()-45*60e3;idx=HOURS.length-1;while(idx>0&&validAt(HOURS[idx]).getTime()>lim)idx--}else if(tq){let bd=1e18;HOURS.forEach((h,n)=>{const d=Math.abs(validAt(h).getTime()-tq);if(d<bd){bd=d;idx=n}})}else{const now=Date.now();const k=HOURS.findIndex(h=>validAt(h).getTime()>=now);idx=k<0?0:k}}
 buildRunSel();
 /* ---------- meteogramă ---------- */
 const MG=META.mg||{step:2,tile:16};const MGW=Math.ceil(W/MG.step),MGH=Math.ceil(H/MG.step);
@@ -681,7 +695,7 @@ function closeMeteogram(){mgPanel.style.display='none';mgData=null;if(map&&map.g
 document.getElementById('mgclose').onclick=closeMeteogram;
 async function openMeteogram(lon,lat){if(OBS)return;const i=Math.round((lon-G.lon0)/G.dlon),j=Math.round((lat-G.lat0)/G.dlat);if(i<0||j<0||i>=W||j>=H)return;
  const mi=Math.min(MGW-1,Math.round(i/MG.step)),mj=Math.min(MGH-1,Math.round(j/MG.step));const tx=Math.floor(mi/MG.tile),ty=Math.floor(mj/MG.tile),key=tx+'_'+ty;
- const plon=G.lon0+mi*MG.step*G.dlon,plat=G.lat0+mj*MG.step*G.dlat;
+ const plon=G.lon0+mi*MG.step*G.dlon,plat=G.lat0+mj*MG.step*G.dlat;if(window.sndOnPoint)sndOnPoint(plon,plat);
  if(map&&map.getSource('pt'))map.getSource('pt').setData({type:'Feature',properties:{},geometry:{type:'Point',coordinates:[plon,plat]}});
  mgPanel.style.display='flex';document.getElementById('mgtitle').textContent=nearCity(plon,plat);
  document.getElementById('mgsub').textContent=plat.toFixed(2)+'° N, '+plon.toFixed(2)+'° E'+(OROG?' · altitudine model '+Math.round(OROG[Math.round(mj*MG.step)*W+Math.round(mi*MG.step)])+' m':'')+' · se încarcă…';
@@ -764,6 +778,222 @@ window.addEventListener('message',async e=>{const m=e.data;if(!m||m.dst!=='harti
 document.getElementById('cmpLink').href=CMP_URL;
 if(EMBED)setTimeout(()=>post({type:'ready',name:MODEL_NAME,run:RUN,runs:(window.ALARO_RUNS||[]).map(x=>x.run),runLabel:fmtRun.format(RUNDATE)+' UTC',
  vars:VARS.map(v=>({id:v.id,lab:v.lab,ua:!!(v.ua&&v.ua!=='thick'),grp:v.daily?'zi':(v.ua?'ua':'sfc'),acc:!!v.acc})),levels:LEVELS,times:HOURS.map(h=>validAt(h).getTime())}),0);
+// ---------- termodinamică pentru sondaj (formulele de referință din MetPy / AMS Glossary) ----------
+const SND={Rd:287.04749,Rv:461.5,cpd:1005.7,g:9.80665,Lv:2.501e6,eps:0.6219569,K0:273.15};
+SND.kappa=SND.Rd/SND.cpd;
+// presiunea de saturație (Bolton 1980), hPa; T în °C
+function sndEs(T){return 6.112*Math.exp(17.67*T/(T+243.5))}
+// raportul de amestec (kg/kg) la presiunea p (hPa) pentru presiunea vaporilor e
+function sndMix(e,p){return SND.eps*e/Math.max(p-e,1e-6)}
+function sndRs(T,p){return sndMix(sndEs(T),p)}
+// punctul de rouă din raportul de amestec
+function sndTdFromMix(r,p){const e=r*p/(SND.eps+r);const l=Math.log(Math.max(e,1e-6)/6.112);return 243.5*l/(17.67-l)}
+// temperatura virtuală (K) din T (°C) și r (kg/kg)
+function sndTv(T,r){return (T+SND.K0)*(r+SND.eps)/(SND.eps*(1+r))}
+// temperatura la nivelul de condensare (Bolton 1980, ec. 15), K
+function sndTlcl(T,Td){const Tk=T+SND.K0,Tdk=Td+SND.K0;return 1/(1/(Tdk-56)+Math.log(Tk/Tdk)/800)+56}
+// gradientul pseudo-adiabatic dT/dp (K/hPa) la T (°C), p (hPa) — AMS Glossary, „pseudoadiabatic lapse rate”
+function sndMoistDTdp(T,p){const Tk=T+SND.K0,rs=sndRs(T,p);
+ const num=SND.Rd*Tk+SND.Lv*rs,den=SND.cpd+SND.Lv*SND.Lv*rs*SND.eps/(SND.Rd*Tk*Tk);return num/den/p}
+// urcarea pe adiabata umedă de la (T0,p0) la p1, RK4 cu pași de cel mult 5 hPa
+function sndMoistTo(T0,p0,p1){let T=T0,p=p0;const n=Math.max(1,Math.ceil(Math.abs(p1-p0)/5)),h=(p1-p0)/n;
+ for(let k=0;k<n;k++){const k1=sndMoistDTdp(T,p),k2=sndMoistDTdp(T+h*k1/2,p+h/2),k3=sndMoistDTdp(T+h*k2/2,p+h/2),k4=sndMoistDTdp(T+h*k3,p+h);
+  T+=h*(k1+2*k2+2*k3+k4)/6;p+=h}return T}
+// profilul mediului la presiunea p (interpolare liniară în ln p); prof = {p:[], T:[], Td:[], z:[], u:[], v:[]} de la sol în sus
+function sndAt(prof,key,p){const P=prof.p,A=prof[key];if(p>=P[0])return A[0];
+ for(let k=1;k<P.length;k++)if(p>=P[k]){const w=Math.log(P[k-1]/p)/Math.log(P[k-1]/P[k]);return A[k-1]+(A[k]-A[k-1])*w}return A[A.length-1]}
+// parcela ridicată de la (p0,T0,Td0) pe grila de presiune (pași de 5 hPa); CAPE/CIN cu temperatura virtuală
+// (Doswell & Rasmussen 1994), cu aceleași reguli ca MetPy: LFC = cel mai de jos, EL = cel mai de sus,
+// CAPE = integrala cu semn între LFC și EL, CIN = integrala cu semn de la sol la LFC (cel mult 0)
+function sndParcel(prof,p0,T0,Td0){
+ const r0=sndMix(sndEs(Td0),p0),TLk=sndTlcl(T0,Td0),TL=TLk-SND.K0,pL=p0*Math.pow(TLk/(T0+SND.K0),1/SND.kappa);
+ const ptop=prof.p[prof.p.length-1],pg=[],Tp=[],Tvp=[],Tve=[];
+ for(let p=p0;p>ptop+1e-6;p-=5)pg.push(p);pg.push(ptop);
+ let Tm=TL,pm=pL;
+ for(const p of pg){let T,r;
+  if(p>=pL){T=(T0+SND.K0)*Math.pow(p/p0,SND.kappa)-SND.K0;r=r0}
+  else{Tm=sndMoistTo(Tm,pm,p);pm=p;T=Tm;r=sndRs(T,p)}
+  Tp.push(T);Tvp.push(sndTv(T,r));
+  const Te=sndAt(prof,'T',p),Tde=Math.min(sndAt(prof,'Td',p),Te);Tve.push(sndTv(Te,sndMix(sndEs(Tde),p)))}
+ // puncte de trecere prin zero adăugate (interpolare în ln p)
+ const x=[pg[0]],y=[Tvp[0]-Tve[0]];
+ for(let k=1;k<pg.length;k++){const y0=Tvp[k-1]-Tve[k-1],y1=Tvp[k]-Tve[k];
+  if(y0*y1<0){const w=y0/(y0-y1);x.push(Math.exp(Math.log(pg[k-1])+(Math.log(pg[k])-Math.log(pg[k-1]))*w));y.push(0)}
+  x.push(pg[k]);y.push(y1)}
+ // LFC: parcela devine mai caldă deasupra LCL (la LCL dacă e deja mai caldă acolo)
+ let lfcP=null,elP=null;const yAtL=(()=>{for(let k=1;k<x.length;k++)if(x[k]<=pL){const w=Math.log(x[k-1]/pL)/Math.log(x[k-1]/x[k]);return y[k-1]+(y[k]-y[k-1])*w}return y[y.length-1]})();
+ if(yAtL>0)lfcP=pL;
+ else for(let k=1;k<x.length;k++){if(x[k]>pL||y[k]<=0)continue;lfcP=(y[k-1]===0&&x[k-1]<=pL)?x[k-1]:Math.min(pL,x[k-1]);break}
+ if(lfcP!==null){
+  // EL: ultima trecere din pozitiv în negativ deasupra LFC; dacă parcela e caldă la vârf, vârful
+  if(y[y.length-1]>0)elP=x[x.length-1];else for(let k=x.length-1;k>=1;k--)if(x[k]<lfcP&&y[k]===0&&y[k-1]>0){elP=x[k];break}
+  if(elP===null)elP=x[x.length-1]}
+ const integ=(pa,pb)=>{let s=0;for(let k=1;k<x.length;k++){const a=x[k-1],b=x[k];if(a>pa+1e-9||b<pb-1e-9)continue;s+=SND.Rd*0.5*(y[k-1]+y[k])*Math.log(a/b)}return s};
+ let cape=0,cin=0;
+ if(lfcP!==null){cape=Math.max(0,integ(lfcP,elP));cin=Math.min(0,integ(x[0],lfcP))}
+ return {pg,Tp,Tvp,Tve,pL,TL,lfcP,elP,cape,cin,r0}}
+// apa precipitabilă (mm) de la sol la vârful profilului
+function sndPW(prof){let w=0;for(let k=1;k<prof.p.length;k++){const q=(Td,p)=>{const r=sndMix(sndEs(Td),p);return r/(1+r)};
+ w+=0.5*(q(prof.Td[k-1],prof.p[k-1])+q(prof.Td[k],prof.p[k]))*(prof.p[k-1]-prof.p[k])*100/SND.g}return w}
+// înălțimea (m, deasupra mării) la care temperatura trece prima dată sub 0 °C, de jos în sus
+function sndZeroLevel(prof){if(prof.T[0]<=0)return prof.z[0];for(let k=1;k<prof.p.length;k++)if(prof.T[k]<=0){const w=prof.T[k-1]/(prof.T[k-1]-prof.T[k]);return prof.z[k-1]+(prof.z[k]-prof.z[k-1])*w}return null}
+function sndZat(prof,p){return sndAt(prof,'z',p)}
+// toți indicii
+function sndIndices(prof){const P=prof.p,s=prof;
+ const sb=sndParcel(prof,P[0],s.T[0],s.Td[0]);
+ // parcela de amestec în primii 100 hPa (θ și r medii) — „mixed layer” (Craven et al. 2002)
+ let th=0,rr=0,n=0;for(let p=P[0];p>=P[0]-100;p-=5){const T=sndAt(prof,'T',p),Td=sndAt(prof,'Td',p);th+=(T+SND.K0)*Math.pow(1000/p,SND.kappa);rr+=sndMix(sndEs(Td),p);n++}
+ th/=n;rr/=n;const Tml=th*Math.pow(P[0]/1000,SND.kappa)-SND.K0,Tdml=sndTdFromMix(rr,P[0]);const ml=sndParcel(prof,P[0],Tml,Math.min(Tdml,Tml));
+ // parcela cea mai instabilă: θe maxim în primii 300 hPa (Bolton 1980, ec. 43)
+ let best=null;for(let p=P[0];p>=P[0]-300&&p>=P[P.length-1];p-=10){const T=sndAt(prof,'T',p),Td=Math.min(sndAt(prof,'Td',p),T),r=sndMix(sndEs(Td),p),TL=sndTlcl(T,Td);
+  const the=(T+SND.K0)*Math.pow(1000/p,0.2854*(1-0.28*r))*Math.exp((3.376/TL-0.00254)*r*1000*(1+0.81*r));if(!best||the>best.the)best={the,p,T,Td}}
+ const mu=sndParcel(prof,best.p,best.T,best.Td);
+ const T5=sndAt(prof,'T',500),T7=sndAt(prof,'T',700),T8=sndAt(prof,'T',850),Td7=sndAt(prof,'Td',700),Td8=sndAt(prof,'Td',850);
+ const has=p=>P[0]>=p&&P[P.length-1]<=p;
+ const li=has(500)?T5-sndAt({p:sb.pg,T:sb.Tp},'T',500):null;
+ const K=has(850)&&has(500)?(T8-T5)+Td8-(T7-Td7):null,TT=has(850)&&has(500)?T8+Td8-2*T5:null;
+ // forfecarea 0–6 km (vânt la 6 km deasupra solului minus vântul de la sol)
+ const z6=s.z[0]+6000;let sh=null;if(s.z[s.z.length-1]>=z6){let k=1;while(s.z[k]<z6)k++;const w=(z6-s.z[k-1])/(s.z[k]-s.z[k-1]);const u6=s.u[k-1]+(s.u[k]-s.u[k-1])*w,v6=s.v[k-1]+(s.v[k]-s.v[k-1])*w;sh=Math.hypot(u6-s.u[0],v6-s.v[0])}
+ const lcl=sb.pL,zl=sndZat(prof,lcl);
+ return {sb,ml,mu,muP:best.p,li,K,TT,pw:sndPW(prof),z0:sndZeroLevel(prof),lclP:lcl,lclZ:zl-s.z[0],lfcZ:sb.lfcP?sndZat(prof,sb.lfcP)-s.z[0]:null,elZ:sb.elP?sndZat(prof,sb.elP)-s.z[0]:null,shear:sh}}
+
+// ---------- sondajul: profilul vertical al modelului la punctul ales, pentru ora afișată ----------
+const SND_OK=(META.levels||[]).length>=5;
+let sndPt=null,sndTab='mg',sndProf=null,sndGeom=null;
+const sndRawCache=new Map();
+// unitățile diferă între modele: ALARO (ANM) dă temperatura în K și geopotențialul în m²/s²; ALADIN, ICON, ECMWF în °C și m
+async function sndRaw(h,name){const key=h+'/'+name;if(sndRawCache.has(key))return sndRawCache.get(key);
+ const p=(async()=>{const j=await loadUARaw(h);const f=j.f[name];if(!f)return null;const a=unMED(await gunzipB64(f.d),0,UAW,UAH,f.k0,f.st,new Float32Array(UAW*UAH));
+  if(name[0]==='t'&&name[1]!=='h'){let m=0;for(let q=0;q<a.length;q+=37)m+=a[q];if(m/Math.ceil(a.length/37)>150)for(let q=0;q<a.length;q++)a[q]-=273.15}
+  if(name[0]==='z'&&await sndZgeo(h))for(let q=0;q<a.length;q++)a[q]/=SND.g;
+  return a})();
+ sndRawCache.set(key,p);if(sndRawCache.size>600)sndRawCache.delete(sndRawCache.keys().next().value);return p}
+const sndZflag=new Map();
+async function sndZgeo(h){if(sndZflag.has(h))return sndZflag.get(h);const p=(async()=>{const j=await loadUARaw(h);const f=j.f.z500;if(!f)return false;
+ const a=unMED(await gunzipB64(f.d),0,UAW,UAH,f.k0,f.st,new Float32Array(UAW*UAH));let m=0;for(let q=0;q<a.length;q+=37)m+=a[q];return m/Math.ceil(a.length/37)>20000})();sndZflag.set(h,p);return p}
+function sndBil(s,x,y){const x0=Math.max(0,Math.min(UAW-2,Math.floor(x))),y0=Math.max(0,Math.min(UAH-2,Math.floor(y))),wx=Math.min(1,Math.max(0,x-x0)),wy=Math.min(1,Math.max(0,y-y0));
+ return (s[y0*UAW+x0]*(1-wx)+s[y0*UAW+x0+1]*wx)*(1-wy)+(s[(y0+1)*UAW+x0]*(1-wx)+s[(y0+1)*UAW+x0+1]*wx)*wy}
+// presiunea la sol din presiunea redusă la nivelul mării și altitudinea modelului (ecuația hipsometrică)
+function sndPsfc(mslp,T,zs){return mslp*Math.exp(-SND.g*zs/(SND.Rd*(T+SND.K0+0.0065*zs/2)))}
+async function sndProfileAt(h,lon,lat){
+ const fi=(lon-G.lon0)/G.dlon,fj=(lat-G.lat0)/G.dlat;if(fi<0||fj<0||fi>W-1||fj>H-1)return null;
+ const d=await loadHour(h),k=Math.round(fj)*W+Math.round(fi);
+ const zs=OROG?OROG[k]:0,T0=d.t[k],Td0=Math.min(d.td[k],T0),ps=d.sp&&d.sp[k]>300?d.sp[k]:sndPsfc(d.p[k],T0,zs);
+ const x=fi/UAS,y=fj/UAS,lv=[];
+ for(const L of LEVELS){const g=await Promise.all(['t','rh','u','v','z'].map(n=>sndRaw(h,n+L)));if(g.some(a=>!a))continue;
+  const T=sndBil(g[0],x,y),RH=Math.min(100,Math.max(1,sndBil(g[1],x,y))),z=sndBil(g[4],x,y);
+  if(L>=ps-3||z<=zs+20)continue;lv.push({p:L,T,Td:Math.min(T,magnusTd(T,RH)),rh:RH,u:sndBil(g[2],x,y),v:sndBil(g[3],x,y),z})}
+ lv.sort((a,b)=>b.p-a.p);
+ const P={p:[ps],T:[T0],Td:[Td0],rh:[d.rh[k]],u:[d.u[k]],v:[d.v[k]],z:[zs]};
+ for(const l of lv){if(l.z<=P.z[P.z.length-1])continue;for(const key of ['p','T','Td','rh','u','v','z'])P[key].push(l[key])}
+ if(P.p.length<4)return null;
+ P.capeModel=d.cape?d.cape[k]:null;P.lon=lon;P.lat=lat;P.h=h;P.zs=zs;P.idx=sndIndices(P);return P}
+// ---------- diagrama Skew-T log-P ----------
+const SND_PB=1050;
+function sndDraw(hover,hx){const P=sndProf,c0=document.getElementById('sndc');if(!P||!c0)return;
+ const dpr=window.devicePixelRatio||1,Wc=c0.parentElement.clientWidth,Hc=Math.max(420,Math.min(640,Math.round(Wc*0.78)));
+ c0.style.height=Hc+'px';c0.width=Wc*dpr;c0.height=Hc*dpr;const c=c0.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,Wc,Hc);
+ const L=46,R=70,TOP=14,BOT=30,pw=Wc-L-R,ph=Hc-TOP-BOT,pT=Math.min(200,P.p[P.p.length-1]),pB=SND_PB;
+ // scara: 100 °C pe lățime, izotermele la 45°; domeniul ales ca profilul (cu deplasarea oblică) să încapă
+ const Y=p=>TOP+ph*Math.log(p/pT)/Math.log(pB/pT),sx=pw/100,yb=TOP+ph;
+ const eff=[];P.p.forEach((p,k)=>{eff.push(P.T[k]+(yb-Y(p))/sx,P.Td[k]+(yb-Y(p))/sx)});
+ const Tmin=Math.round(((Math.min(...eff)+Math.max(...eff))/2-50)/5)*5,Tmax=Tmin+100;
+ const X=(T,p)=>L+(T-Tmin)*sx+(yb-Y(p));
+ sndGeom={Y,X,L,R,TOP,ph,pw,pT,pB,Tmin,Tmax,Wc,Hc};
+ c.save();c.beginPath();c.rect(L,TOP,pw,ph);c.clip();
+ const poly=(pts,col,w,dash)=>{c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash||[]);c.beginPath();pts.forEach(([T,p],n)=>n?c.lineTo(X(T,p),Y(p)):c.moveTo(X(T,p),Y(p)));c.stroke();c.setLineDash([])};
+ // fundal: izoterme, adiabate uscate și umede, linii de raport de amestec
+ for(let T=-120;T<=60;T+=10)poly([[T,pB],[T,pT]],T===0?'rgba(92,200,255,.75)':'rgba(140,154,165,.22)',T===0?1.4:1);
+ for(let th=-40;th<=160;th+=10){const pts=[];for(let p=pB;p>=pT;p-=25)pts.push([(th+SND.K0)*Math.pow(p/1000,SND.kappa)-SND.K0,p]);poly(pts,'rgba(240,170,90,.22)',1)}
+ for(let T0=-24;T0<=36;T0+=4){const pts=[[T0,1000]];let T=T0,pp=1000;
+  for(let p=1000+25;p<=pB;p+=25){pts.unshift([sndMoistTo(T0,1000,p),p])}
+  for(let p=975;p>=pT;p-=25){T=sndMoistTo(T,pp,p);pp=p;pts.push([T,p])}poly(pts,'rgba(90,200,140,.25)',1,[5,3])}
+ c.font='10px "IBM Plex Mono",monospace';
+ for(const w of [1,2,4,7,10,16,24]){const pts=[];for(let p=pB;p>=600;p-=25)pts.push([sndTdFromMix(w/1000,p),p]);poly(pts,'rgba(180,140,220,.3)',1,[2,3]);
+  const [Tl,pl]=pts[pts.length-1];c.fillStyle='rgba(180,140,220,.7)';c.fillText(String(w),X(Tl,pl)-4,Y(pl)-4)}
+ // CAPE (roșu) și CIN (albastru) ale parcelei de la sol, pe temperatura virtuală
+ const pc=P.idx.sb;if(pc.lfcP){const area=(lo,hi,col)=>{const ks=pc.pg.map((p,k)=>k).filter(k=>pc.pg[k]<=lo&&pc.pg[k]>=hi);if(ks.length<2)return;
+   c.fillStyle=col;c.beginPath();ks.forEach((k,n)=>{const x=X(pc.Tvp[k]-SND.K0,pc.pg[k]),y=Y(pc.pg[k]);n?c.lineTo(x,y):c.moveTo(x,y)});
+   for(let n=ks.length-1;n>=0;n--){const k=ks[n];c.lineTo(X(pc.Tve[k]-SND.K0,pc.pg[k]),Y(pc.pg[k]))}c.closePath();c.fill()};
+  area(pc.lfcP,pc.elP,'rgba(239,90,60,.28)');area(P.p[0],pc.lfcP,'rgba(60,120,240,.25)')}
+ // profilele: temperatura, punctul de rouă, parcela
+ poly(pc.pg.map((p,k)=>[pc.Tp[k],p]),'#f5b03a',1.8,[6,4]);
+ poly(P.p.map((p,k)=>[P.Td[k],p]),'#4cba6a',2.6);
+ poly(P.p.map((p,k)=>[P.T[k],p]),'#ef5a3c',2.8);
+ c.restore();
+ // izobare și înălțimi
+ c.fillStyle='#8c9aa5';c.textAlign='right';c.textBaseline='middle';c.font='11px "IBM Plex Mono",monospace';
+ for(const p of [1000,925,850,700,600,500,400,300,250,200]){if(p<pT||p>pB)continue;c.strokeStyle='rgba(140,154,165,.35)';c.beginPath();c.moveTo(L,Y(p));c.lineTo(L+pw,Y(p));c.stroke();
+  c.fillText(String(p),L-4,Y(p));if(p<=P.p[0]){c.textAlign='left';c.fillStyle='#6f7d88';c.fillText((sndAt(P,'z',p)/1000).toFixed(1).replace('.',',')+' km',L+3,Y(p)-7);c.textAlign='right';c.fillStyle='#8c9aa5'}}
+ c.textAlign='center';for(let T=Math.ceil(Tmin/10)*10;T<=Tmax;T+=10){const x=X(T,pB);if(x>L&&x<L+pw)c.fillText(T+'°',x,TOP+ph+12)}
+ c.fillText('hPa',L-22,TOP+ph+12);
+ // marcaje: LCL, LFC, EL, izoterma 0 °C
+ c.textAlign='left';const mark=(p,txt,col)=>{if(!p||p<pT||p>pB)return;c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(L+pw-34,Y(p));c.lineTo(L+pw-4,Y(p));c.stroke();c.lineWidth=1;c.fillStyle=col;c.fillText(txt,L+pw-62,Y(p))};
+ mark(pc.pL,'LCL','#e6ecef');mark(pc.lfcP,'LFC','#f5b03a');mark(pc.elP&&pc.elP>pT?pc.elP:null,'EL','#ef5a3c');
+ // vântul: săgeți standard (noduri) la fiecare nivel
+ const bx=L+pw+36;c.strokeStyle='#e6ecef';c.fillStyle='#e6ecef';
+ P.p.forEach((p,k)=>{if(p<pT)return;sndBarb(c,bx,Y(p),P.u[k],P.v[k])});
+ c.fillStyle='#8c9aa5';c.textAlign='center';c.fillText('vânt (nd)',bx,TOP+ph+12);
+ if(hover!=null)sndHover(c,hover,hx);else sndTip(null)}
+// săgeata de vânt standard: coada din direcția din care bate vântul, steag = 50 nd, linie = 10 nd, jumătate = 5 nd
+function sndBarb(c,x,y,u,v){const kt=Math.hypot(u,v)*1.943844;if(kt<2.5){c.beginPath();c.arc(x,y,4,0,7);c.stroke();return}
+ const len=28;c.save();c.translate(x,y);c.rotate(Math.atan2(-u,-v));c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.lineTo(0,-len);c.stroke();
+ let r=Math.round(kt/5)*5,pos=-len;
+ while(r>=50){c.beginPath();c.moveTo(0,pos);c.lineTo(10,pos+3);c.lineTo(0,pos+6);c.closePath();c.fill();pos+=8;r-=50}
+ while(r>=10){c.beginPath();c.moveTo(0,pos);c.lineTo(11,pos-4);c.stroke();pos+=4;r-=10}
+ if(r>=5){if(pos===-len)pos+=4;c.beginPath();c.moveTo(0,pos);c.lineTo(6,pos-2);c.stroke()}c.restore()}
+// eticheta de lângă cursor: valorile profilului la nivelul de sub mouse
+function sndTip(html,x,y){const t=document.getElementById('sndtip');if(!t)return;if(!html){t.style.display='none';return}
+ t.innerHTML=html;t.style.display='block';const box=t.parentElement.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;
+ let l=x+14,tp=y+14;if(l+w>box.width-4)l=x-w-14;if(tp+h>box.height-4)tp=y-h-14;t.style.left=Math.max(2,l)+'px';t.style.top=Math.max(2,tp)+'px'}
+function sndHover(c,yy,xx){const g=sndGeom,P=sndProf;if(!g||yy<g.TOP||yy>g.TOP+g.ph){sndTip(null);return}
+ const p=g.pT*Math.exp((yy-g.TOP)/g.ph*Math.log(g.pB/g.pT));if(p>P.p[0]||p<P.p[P.p.length-1]){sndTip(null);return}
+ c.strokeStyle='rgba(230,236,239,.5)';c.setLineDash([3,3]);c.beginPath();c.moveTo(g.L,yy);c.lineTo(g.L+g.pw,yy);c.stroke();c.setLineDash([]);
+ const T=sndAt(P,'T',p),Td=sndAt(P,'Td',p),z=sndAt(P,'z',p),u=sndAt(P,'u',p),v=sndAt(P,'v',p),pc=P.idx.sb,Tp=sndAt({p:pc.pg,T:pc.Tp},'T',p);
+ const sp=Math.hypot(u,v)*3.6,dir=(Math.atan2(-u,-v)*180/Math.PI+360)%360;
+ const rh=100*Math.exp(17.62*Td/(243.12+Td)-17.62*T/(243.12+T)),nf=(v,d)=>v.toFixed(d).replace('.',',');
+ document.getElementById('sndread').textContent=p.toFixed(0)+' hPa · '+Math.round(z)+' m · T '+T.toFixed(1)+' °C · rouă '+Td.toFixed(1)+' °C · parcela '+Tp.toFixed(1)+' °C · vânt '+sndDir(dir)+' '+Math.round(sp)+' km/h';
+ // punctele de pe curbe la nivelul cursorului
+ c.fillStyle='#ef5a3c';c.beginPath();c.arc(g.X(T,p),yy,3.5,0,7);c.fill();c.fillStyle='#4cba6a';c.beginPath();c.arc(g.X(Td,p),yy,3.5,0,7);c.fill();
+ let iso='';if(xx!=null&&xx>=g.L&&xx<=g.L+g.pw){const Tc=g.Tmin+(xx-g.L-(g.Y(g.pB)-yy))/((g.X(g.Tmin+1,p)-g.X(g.Tmin,p))||1);iso='<br><span style="color:#9aa7b1">izoterma la cursor '+nf(Tc,1)+' °C</span>'}
+ sndTip('<b>'+Math.round(p)+' hPa</b> · '+nf(z/1000,2)+' km<br><span style="color:#ff8a70">T '+nf(T,1)+' °C</span> · <span style="color:#7fd89a">rouă '+nf(Td,1)+' °C</span><br>umezeală '+Math.round(Math.min(100,rh))+'%<br><span style="color:#f5b03a">parcela '+nf(Tp,1)+' °C ('+(Tp-T>=0?'+':'')+nf(Tp-T,1)+')</span><br>vânt '+sndDir(dir)+' '+Math.round(sp)+' km/h'+iso,xx==null?g.L+g.pw/2:xx,yy)}
+function sndDir(d){return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSV','SV','VSV','V','VNV','NV','NNV'][Math.round(d/22.5)%16]}
+const sndF=(x,n,u)=>x==null||!isFinite(x)?'—':(n?x.toFixed(n):String(Math.round(x))).replace('.',',')+(u?' '+u:'');
+function sndTable(){const P=sndProf,I=P.idx,el=document.getElementById('sndidx');
+ const row=(a,b,t)=>`<tr title="${t||''}"><td>${a}</td><td>${b}</td></tr>`;
+ const cape=x=>sndF(x.cape,0,'J/kg'),cin=x=>sndF(x.cin,0,'J/kg');
+ el.innerHTML='<table>'+
+  row('CAPE de la sol',cape(I.sb),'energia potențială convectivă a parcelei ridicate de la sol (temperatura virtuală; Doswell & Rasmussen 1994)')+
+  row('CIN de la sol',cin(I.sb),'energia care trebuie învinsă până la nivelul de convecție liberă')+
+  row('CAPE strat amestecat',cape(I.ml),'parcela cu θ și umezeala medii din primii 100 hPa (Craven et al. 2002)')+
+  row('CAPE cea mai instabilă',cape(I.mu)+' <small>('+Math.round(I.muP)+' hPa)</small>','parcela cu θe maxim din primii 300 hPa')+
+  (P.capeModel!=null?row('CAPE calculată de model',sndF(P.capeModel,0,'J/kg'),'câmpul CAPE publicat de model, pentru comparație'):'')+
+  row('Indice de ridicare (LI)',sndF(I.li,1,'°C'),'T la 500 hPa minus T parcelei de la sol; sub 0 = instabil')+
+  row('Indice K',sndF(I.K,0),'(T850 − T500) + Td850 − (T700 − Td700); peste 30 = potențial de averse și oraje')+
+  row('Total Totals',sndF(I.TT,0),'T850 + Td850 − 2·T500; peste 48 = potențial de oraje')+
+  row('Apă precipitabilă',sndF(I.pw,1,'mm'),'apa din coloana de aer, de la sol la vârful profilului')+
+  row('Baza norilor (LCL)',sndF(I.lclZ,0,'m')+' <small>('+Math.round(I.lclP)+' hPa)</small>','nivelul de condensare al parcelei de la sol (Bolton 1980), deasupra solului')+
+  row('LFC / EL',sndF(I.lfcZ,0,'m')+' / '+sndF(I.elZ,0,'m'),'nivelul de convecție liberă și nivelul de echilibru, deasupra solului')+
+  row('Izoterma 0 °C',I.z0==null?'—':sndF(I.z0,0,'m'),'înălțimea deasupra mării la care temperatura trece sub 0 °C')+
+  row('Forfecare 0–6 km',I.shear==null?'—':sndF(I.shear*3.6,0,'km/h'),'diferența vectorială a vântului între sol și 6 km; peste 70 km/h = furtuni organizate')+
+  '</table><p class="sndnote">Profil din model la ora afișată: sol + nivelurile '+LEVELS.join(', ')+' hPa. Linii: roșu = temperatura, verde = punctul de rouă, portocaliu întrerupt = parcela de la sol; roșu deschis = CAPE, albastru = CIN; fundal: izoterme, adiabate uscate (portocaliu) și umede (verde), raport de amestec (mov, g/kg).</p>'}
+async function sndShow(){if(!sndPt||!SND_OK)return;const h=HOURS[idx];const read=document.getElementById('sndread');read.textContent='Se încarcă profilul pentru '+fmt.format(validAt(h))+'…';
+ try{const P=await sndProfileAt(h,sndPt.lon,sndPt.lat);if(!P){read.textContent='Nu există profil vertical în acest punct.';return}
+  if(HOURS[idx]!==h)return;sndProf=P;sndDraw();sndTable();read.textContent='Sondaj pentru '+fmt.format(validAt(h))+' · treci cu mouse-ul peste diagramă pentru valori';
+  if(window.s3dOnProfile)s3dOnProfile(P)}
+ catch(e){read.textContent='Sondajul nu e disponibil: '+e.message}}
+function sndSetTab(t){sndTab=t;for(const b of document.querySelectorAll('#mgtabs button'))b.setAttribute('aria-pressed',b.dataset.t===t);
+ document.getElementById('mgread').style.display=t==='mg'?'':'none';document.getElementById('mgwrap').style.display=t==='mg'?'':'none';
+ document.getElementById('sndwrap').style.display=t==='snd'?'flex':'none';
+ if(t==='snd')sndShow();if(t==='s3d'&&window.s3dShowPoint)s3dShowPoint()}
+function sndOnTime(){if(mgPanel.style.display!=='none'&&(sndTab==='snd'||sndTab==='s3d'))sndShow()}
+function sndOnPoint(lon,lat){sndPt={lon,lat};if(sndTab==='snd'||sndTab==='s3d')sndShow()}
+(function(){if(!SND_OK){const t=document.getElementById('mgtabs');if(t)t.style.display='none';return}
+ for(const b of document.querySelectorAll('#mgtabs button'))b.onclick=()=>sndSetTab(b.dataset.t);
+ const c=document.getElementById('sndc');c.onpointermove=e=>{const r=c.getBoundingClientRect();sndDraw(e.clientY-r.top,e.clientX-r.left)};c.onpointerleave=()=>sndDraw();c.onpointerdown=c.onpointermove;
+ window.addEventListener('resize',()=>{if(sndTab==='snd')sndDraw()})})();
+
+
 sync();initMap();update();
 </script>
 </body>

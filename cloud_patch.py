@@ -2,7 +2,7 @@
    („input too large” / „timed out”) sau răspunde temporar cu 5xx. Se aplică peste urllib, fără a modifica
    scripturile: arborii mari se construiesc pe bucăți (base_tree, cum recomandă GitHub), cererile eșuate
    temporar se repetă."""
-import io, json, time, urllib.error, urllib.request
+import http.client, io, json, time, urllib.error, urllib.request
 
 _orig = urllib.request.urlopen
 CHUNK = 100
@@ -27,10 +27,27 @@ def _send(req, body, timeout):
         return json.loads(r.read().decode())
 
 
+class _Buf(io.BytesIO):
+    """răspuns citit complet (o citire întreruptă se repetă aici, nu în script)"""
+    def __init__(self, data, r):
+        super().__init__(data)
+        self.status = getattr(r, "status", 200); self.headers = r.headers; self.url = r.url
+
+    def getcode(self):
+        return self.status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
 def _retry(req, timeout, tries=5):
     for i in range(tries):
         try:
-            return _orig(req, timeout=timeout)
+            with _orig(req, timeout=timeout) as r:
+                return _Buf(r.read(), r)
         except urllib.error.HTTPError as e:
             if e.code in (500, 502, 503, 504) and i < tries - 1:
                 time.sleep(10 * (i + 1)); continue
@@ -39,6 +56,10 @@ def _retry(req, timeout, tries=5):
                 if "timed out" in body:
                     time.sleep(10 * (i + 1)); continue
                 raise urllib.error.HTTPError(e.url, e.code, e.msg, e.hdrs, io.BytesIO(body.encode()))
+            raise
+        except (http.client.IncompleteRead, ConnectionError, TimeoutError, urllib.error.URLError) as e:
+            if i < tries - 1:
+                time.sleep(10 * (i + 1)); continue
             raise
 
 

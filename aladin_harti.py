@@ -34,6 +34,10 @@ import threading
 import time
 import urllib.error
 import urllib.request
+try:
+    import cloud_patch  # noqa: F401  publicare robustă pe GitHub: arbori mari pe bucăți, reîncercări (vezi cloud_patch.py)
+except ImportError:
+    pass
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -721,11 +725,54 @@ def update(force):
     log.info("gata: %d momente în %.0f s, %d cereri, %.0f MB descărcați", len(steps), time.time() - t0, STATS["req"], STATS["bytes"] / 1e6)
 
 
+# ---------------- rulările intermediare, pentru prognoza radar 0–6 h ----------------
+# Paginile de model rămân pe rulările lungi de 00 și 12 UTC. Rulările dintre ele (ICON-EU la 3 ore, ECMWF și ALADIN
+# la 06/18 UTC) sunt mai proaspete: le citim doar pentru primele SHORT_MAX_H ore, în scurt/<rulare>/ (nepublicat),
+# ca radarul să îmbine mereu cele mai noi prognoze (ansamblu decalat în timp, Hoffman & Kalnay 1983).
+SHORT_DIR = os.path.join(HERE, "scurt")
+SHORT_MAX_H = 18
+
+
+def _latest_any():
+    """cea mai nouă rulare de la sursă, de orice oră"""
+    j = json.loads(http(S3 + "latest.json"))
+    ref = datetime.strptime(j["reference_time"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    valid = [datetime.strptime(v, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc) for v in j["valid_times"]]
+    return ref, valid, j.get("completed", True)
+
+
+def update_short():
+    ref, valid, completed = _latest_any()
+    if ref.hour in RUN_HOURS:
+        return
+    g = globals()
+    names = ["latest_run", "STEPS", "DATA", "KEEP_RUNS", "write_meteograms"] + [n for n in ("EXT", "write_ua_ext") if n in g]
+    saved = {n: g[n] for n in names}
+    try:
+        g["latest_run"] = lambda: (ref, valid, completed)
+        g["STEPS"] = [s for s in saved["STEPS"] if s <= SHORT_MAX_H]
+        g["DATA"] = SHORT_DIR
+        g["KEEP_RUNS"] = 2
+        g["write_meteograms"] = lambda *a, **k: None
+        if "EXT" in g:
+            g["EXT"] = None
+        if "write_ua_ext" in g:
+            g["write_ua_ext"] = lambda *a, **k: []
+        log.info("rularea intermediară %s (pentru radar, primele %d ore)", ref.strftime("%Y%m%d%H"), SHORT_MAX_H)
+        update(False)
+    finally:
+        g.update(saved)
+
+
 def main():
     force = "--force" in sys.argv
     try:
         update(force)
     finally:
+        try:
+            update_short()
+        except Exception:
+            log.exception("rularea intermediară (pentru radar) a eșuat")
         try:
             publish("--publica" in sys.argv)
         except Exception:
