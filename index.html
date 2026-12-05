@@ -64,7 +64,7 @@ select{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 .relief input{width:150px;accent-color:var(--accent)}
 .relief b{font:500 13px var(--mono);min-width:40px}
 .bottom{border-top:1px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:8px}
-.legend{display:flex;align-items:center;gap:10px}
+.legend{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
 .cmp{order:3;margin-left:auto;color:var(--accent);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px}
 .cmp:hover{border-color:var(--accent)}
 body.slim header,body.slim aside,body.slim .chips{display:none}
@@ -77,8 +77,8 @@ body.embed main{grid-template-columns:1fr;grid-template-rows:1fr}
 body.embed .mapwrap{min-height:120px}
 body.slim main{grid-template-rows:1fr}
 body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8px}body.embed .chip b{font-size:14px}
-.legend .ttl{font-size:12px;color:var(--muted);white-space:nowrap}
-#leg{height:30px;flex:1;min-width:0}
+.legend .ttl{font-size:13px;color:var(--ink,#111);white-space:nowrap}
+#leg{height:34px;flex:1 1 300px;min-width:240px}
 .time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .time button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;height:32px;min-width:36px;font:15px var(--body);cursor:pointer}
 .time button:hover{border-color:var(--accent)}
@@ -337,8 +337,12 @@ function accField(h,key){const K=key+'@'+h;if(accCache.has(K))return accCache.ge
 // valorile zilnice: doar câmpul necesar (temperatura, vântul, rafala), nu toată ora
 function dayOne(h,key){const K=key+'#'+h;if(accCache.has(K))return accCache.get(K);
  const p=(async()=>{const j=await rawHour(h);const n=W*H,o=new Float32Array(n);
-  if(key==='tx'||key==='tn'){const t=await decode(j.f.t2m);for(let q=0;q<n;q++)o[q]=t[q]-273.15}
-  else{const [a,b]=key==='wx'?['u10','v10']:['ug','vg'];const u=await decode(j.f[a]),v=await decode(j.f[b]);for(let q=0;q<n;q++)o[q]=Math.hypot(u[q],v[q])*3.6}
+  // t2m e deja în °C în fișierele paginii (ca în loadHour); rafala: câmpul „gust” (ALADIN, ICON, ECMWF) sau componentele ug/vg (ALARO)
+  if(key==='tx'||key==='tn'){const t=await decode(j.f.t2m);for(let q=0;q<n;q++)o[q]=t[q]}
+  else if(key==='wx'){const u=await decode(j.f.u10),v=await decode(j.f.v10);for(let q=0;q<n;q++)o[q]=Math.hypot(u[q],v[q])*3.6}
+  else if(j.f.gust){const g=await decode(j.f.gust),u=await decode(j.f.u10),v=await decode(j.f.v10);for(let q=0;q<n;q++)o[q]=Math.max(g[q],Math.hypot(u[q],v[q]))*3.6}
+  else if(j.f.ug){const u=await decode(j.f.ug),v=await decode(j.f.vg);for(let q=0;q<n;q++)o[q]=Math.hypot(u[q],v[q])*3.6}
+  else o.fill(-1e9)
   return o})();
  accCache.set(K,p);p.catch(()=>accCache.delete(K));while(accCache.size>60)accCache.delete(accCache.keys().next().value);return p}
 function loadHour(h){ if(cache.has(h))return cache.get(h);
@@ -556,9 +560,9 @@ async function initMap(){if(!window.maplibregl)return;
 const lg=document.getElementById('leg');
 function legend(){const dpr=window.devicePixelRatio||1,r=lg.getBoundingClientRect();lg.width=r.width*dpr;lg.height=r.height*dpr;const c=lg.getContext('2d');
  const sc=curScale;let ids=sc.bp.map((_,i)=>i);const LG=effLeg(cur);if(LG)ids=ids.filter(i=>sc.bp[i]>=LG[0]&&sc.bp[i]<=LG[1]);if(cur.acc==='pt')ids=[1,2,3];
- const w=lg.width,bh=12*dpr,n=ids.length,cw=w/n;c.clearRect(0,0,w,lg.height);c.font=`${10.5*dpr}px "IBM Plex Mono",monospace`;c.textBaseline='top';
+ const w=lg.width,bh=12*dpr,n=ids.length,cw=w/n;c.clearRect(0,0,w,lg.height);c.font=`${12*dpr}px "IBM Plex Mono",monospace`;c.textBaseline='top';
  let lastX=-1e9;ids.forEach((i,k)=>{const col=sc.c[i];c.fillStyle='#22303a';c.fillRect(k*cw,0,cw,bh);c.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${Math.max(col[3],0.15)})`;c.fillRect(k*cw,0,cw-1,bh);
-  const t=cur.acc==='pt'?['','ploaie','lapoviță','ninsoare'][i]:(cur.nolegnum?({0:'mare',15:'uscat',50:'nori groși'}[i]||''):(sc.bp[i]<=-99?'':String(+sc.bp[i].toPrecision(4)))),tw=c.measureText(t).width;if(k*cw-lastX>6*dpr){c.fillStyle='#8c9aa5';c.fillText(t,k*cw,bh+4*dpr);lastX=k*cw+tw}});
+  const t=cur.acc==='pt'?['','ploaie','lapoviță','ninsoare'][i]:(cur.nolegnum?({0:'mare',15:'uscat',50:'nori groși'}[i]||''):(sc.bp[i]<=-99?'':String(+sc.bp[i].toPrecision(4)).replace('-','−'))),tw=c.measureText(t).width;if(k*cw-lastX>7*dpr){c.fillStyle='#26323b';c.fillText(t,k*cw,bh+4*dpr);lastX=k*cw+tw}});
  const u=effUnit(cur);document.getElementById('legttl').textContent=legTitle()+(u?' ('+u+')':'')}
 function legTitle(){let s=cur.lab;if(cur.daily)s+=' · '+dayLabel(idx);if(cur.acc)s+=' · '+intLabel();if(cur.ua&&cur.ua!=='thick')s+=' · '+curLev()+' hPa';return s}
 
