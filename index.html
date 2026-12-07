@@ -257,7 +257,7 @@ const VARS=[
  {id:'ch',lab:'Nori înalți',u:'%',sc:OM.cw,cloud:true,dec:0,get:d=>d.ch},
  {id:'cape',lab:'CAPE (instabilitate)',u:'J/kg',sc:OM.cape,dec:0,get:d=>d.cape},
  {id:'vis',lab:'Vizibilitate',u:'m',sc:OM.vis,dec:0,get:d=>d.vis},
- {id:'frz',lab:'Izoterma de 0°C',u:'m',sc:OM.frz,leg:[0,4080],dec:0,get:d=>d.frz},
+ {id:'frz',lab:'Izoterma de 0 °C',u:'m',sc:OM.frz,leg:[0,4080],dec:0,get:d=>d.frz},
  {id:'ut',lab:'Temperatură',ua:'t',u:'°C',sc:OM.t,dec:1,lev:850},
  {id:'uw',lab:'Vânt',ua:'w',u:'km/h',sc:OM.w,dec:0,arrows:'ua',lev:300},
  {id:'urh',lab:'Umezeală relativă',ua:'rh',u:'%',sc:OM.rh,dec:0,lev:700},
@@ -634,7 +634,7 @@ function showTip(lon,lat,e){if(!lastData)return;if(OBS||cur.daily){const i=Math.
  const rows=[['t','Temperatură',fx(d.t[k],1)+' °C'],['td','Punct de rouă',fx(d.td[k],1)+' °C'],['ta','Resimțită',fx(d.ta[k],1)+' °C'],['rh','Umezeală',Math.round(d.rh[k])+'%'],
   ['pr','Precipitații ('+iv+' h)',fx(d.pr[k],1)+' mm'],['sn','Ninsoare ('+iv+' h)',fx(d.sn[k]*0.7,1)+' cm'],
   ['w','Vânt',dirOf(d.u[k],d.v[k])+' '+Math.round(d.w[k])+' km/h'],['g','Rafale',Math.round(d.g[k])+' km/h'],['p','Presiune',fx(d.p[k],1)+' hPa'],['cape','CAPE',Math.round(d.cape[k])+' J/kg'],['vis','Vizibilitate',(d.vis[k]>=10000?Math.round(d.vis[k]/1000)+' km':Math.round(d.vis[k])+' m')],
-  ['c','Nori (jos/med/sus)',Math.round(d.c[k])+'% ('+Math.round(d.cl[k])+'/'+Math.round(d.cm[k])+'/'+Math.round(d.ch[k])+')'],['frz','Izoterma 0°C',Math.round(d.frz[k])+' m'],['thick','Grosime 500–1000',fx(d.thick[k],1)+' gpdam']];
+  ['c','Nori (jos/med/sus)',Math.round(d.c[k])+'% ('+Math.round(d.cl[k])+'/'+Math.round(d.cm[k])+'/'+Math.round(d.ch[k])+')'],['frz','Izoterma 0 °C',Math.round(d.frz[k])+' m'],['thick','Grosime 500–1000',fx(d.thick[k],1)+' gpdam']];
  if(cur.acc&&cur.acc!=='pt')rows.unshift([cur.id,legTitle(),fmtv(lastField[k],cur)]);
  if(cur.acc==='pt')rows.unshift([cur.id,'Tip ('+intLabel()+')',['–','ploaie','lapoviță','ninsoare'][lastField[k]]]);
  if(cur.ua&&cur.ua!=='thick')rows.unshift([cur.id,legTitle(),fmtv(lastField[k],cur)]);
@@ -717,7 +717,7 @@ async function openMeteogram(lon,lat){if(OBS)return;const i=Math.round((lon-G.lo
    pr:s(S.prectot).map(x=>Math.max(0,x)),sn:s(S.lssnow).map(x=>Math.max(0,x)),cr:s(S.prectot).map(()=>0),cl:s(S.lcc),cm:s(S.mcc),ch:s(S.hcc),c:s(S.tcc),frz:s(S.frz),rh};
   document.getElementById('mgsub').textContent=document.getElementById('mgsub').textContent.replace(' · se încarcă…','');drawMeteogram()}
  catch(e){document.getElementById('mgsub').textContent='Meteograma nu e disponibilă: '+e.message}}
-const MGROWS=[{k:'t',h:120,lab:'Temperatură °C'},{k:'pr',h:80,lab:'Precipitații mm/h'},{k:'w',h:80,lab:'Vânt km/h'},{k:'c',h:54,lab:'Nori'},{k:'p',h:70,lab:'Presiune hPa'},{k:'frz',h:70,lab:'Izoterma 0°C (m)'}];
+const MGROWS=[{k:'t',h:120,lab:'Temperatură °C'},{k:'pr',h:80,lab:'Precipitații mm/h'},{k:'w',h:80,lab:'Vânt km/h'},{k:'c',h:54,lab:'Nori'},{k:'p',h:70,lab:'Presiune hPa'},{k:'frz',h:70,lab:'Izoterma 0 °C (m)'}];
 let mgGeom=null;
 function drawMeteogram(hover){if(!mgData)return;const dpr=window.devicePixelRatio||1,Wc=mgc.parentElement.clientWidth;const L=58,R=16,TOP=40,GAP=18;
  const Hc=TOP+MGROWS.reduce((a,r)=>a+r.h+GAP,0)+18;mgc.style.height=Hc+'px';mgc.width=Wc*dpr;mgc.height=Hc*dpr;const c=mgc.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,Wc,Hc);
@@ -752,7 +752,7 @@ function drawMeteogram(hover){if(!mgData)return;const dpr=window.devicePixelRati
    if(OROG){const st=+document.getElementById('mgsub').textContent.match(/altitudine model (\d+)/)?.[1]||0;if(st){c.strokeStyle='rgba(166,140,100,.8)';c.setLineDash([3,3]);c.beginPath();c.moveTo(L,yy(st));c.lineTo(Wc-R,yy(st));c.stroke();c.setLineDash([]);c.fillStyle='#a68c64';c.fillText('teren',Wc-R-40,yy(st)-8)}}}
   y+=h+GAP}
  if(hover!=null){const n=hover;const x=X(HOURS[n]);c.strokeStyle='rgba(230,236,239,.6)';c.beginPath();c.moveTo(x,TOP-4);c.lineTo(x,Hc-14);c.stroke();
-  const iv=PINT[n][1]-PINT[n][0];mgread.textContent=fmt.format(validAt(HOURS[n]))+' · '+dc(D.t[n],1)+'°C (rouă '+dc(D.td[n],1)+', resimțită '+dc(D.ta[n],1)+') · '+dc(D.pr[n],1)+' mm/'+iv+'h · vânt '+dirOf(D.u[n],D.v[n])+' '+Math.round(D.w[n])+', rafale '+Math.round(D.g[n])+' km/h · '+dc(D.p[n],1)+' hPa · nori '+Math.round(D.c[n])+'%'+(D.frz?' · 0°C la '+Math.round(D.frz[n])+' m':'')}
+  const iv=PINT[n][1]-PINT[n][0];mgread.textContent=fmt.format(validAt(HOURS[n]))+' · '+dc(D.t[n],1)+' °C (rouă '+dc(D.td[n],1)+', resimțită '+dc(D.ta[n],1)+') · '+dc(D.pr[n],1)+' mm/'+iv+'h · vânt '+dirOf(D.u[n],D.v[n])+' '+Math.round(D.w[n])+', rafale '+Math.round(D.g[n])+' km/h · '+dc(D.p[n],1)+' hPa · nori '+Math.round(D.c[n])+'%'+(D.frz?' · 0 °C la '+Math.round(D.frz[n])+' m':'')}
  else mgread.textContent='Treci cu mouse-ul peste grafic pentru valorile fiecărei ore.'}
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1)));const m=x/p;return (m<1.5?1:m<3?2:m<7?5:10)*p}
 function niceCeil(x){const s=niceStep(x/4);return Math.ceil(x/s)*s}
