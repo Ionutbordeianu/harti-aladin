@@ -549,6 +549,8 @@ async function initMap(){if(!window.maplibregl)return;
  const style=await getStyle(document.getElementById('basemap').value);
  map=new maplibregl.Map({container:'mlmap',style,bounds:[[20.2,43.5],[30.0,48.4]],fitBoundsOptions:{padding:20},maxBounds:[[LON0-8,LAT0-5],[LON1+8,LAT1+5]],maxPitch:75,attributionControl:{compact:true,customAttribution:'ALADIN © ČHMÚ (CC BY 4.0) via Open-Meteo · relief Mapterhorn'}});
  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-left');
+ // atribuirea (sursele) restrânsă la butonul ⓘ în hărțile mici (comparare, telefon): desfăcută acoperea harta
+ if(EMBED||innerWidth<700||innerHeight<500)map.once('load',()=>setTimeout(()=>document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show').forEach(e=>e.classList.remove('maplibregl-compact-show')),50));
  map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
  map.on('style.load',()=>{addOurLayers();if(is3D)map.setTerrain({source:'dem3d',exaggeration:+exag.value})});
  map.on('mousemove',e=>{if(e.originalEvent.buttons){hideHov();return}hovAt={lon:e.lngLat.lng,lat:e.lngLat.lat};showHovAt(hovAt.lon,hovAt.lat);postHov()});
