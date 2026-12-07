@@ -674,7 +674,11 @@ async function update(){const my=++reqId;const h=HOURS[idx];slider.value=idx;
   if(OBS||cur.daily)chipsDaily();legend();await refreshLayers();loading.style.display='none';clearTimeout(dim);if(map&&map.getLayer('wx'))map.setPaintProperty('wx','raster-opacity',+opac.value/100);
   if(idx+1<HOURS.length)loadHour(HOURS[idx+1]).catch(()=>{});}
  catch(e){clearTimeout(dim);if(map&&map.getLayer('wx'))map.setPaintProperty('wx','raster-opacity',+opac.value/100);if(my===reqId){loading.style.display='block';loading.textContent=e.message}}}
-function step(dn){idx=(idx+dn+HOURS.length)%HOURS.length;update()}
+// pas înainte/înapoi; la parametrii zilnici (maxime, minime, precipitații 24 h) se sare direct la ziua următoare /
+// anterioară: înainte, animația trecea prin toate orele aceleiași zile, iar harta stătea pe loc zeci de secunde
+function step(dn){if(cur&&cur.daily){const d0=dayStart(idx);let k=idx;for(let n=0;n<HOURS.length;n++){k=(k+dn+HOURS.length)%HOURS.length;if(dayStart(k)!==d0)break}
+  if(dn<0){const d1=dayStart(k);while(k>0&&dayStart(k-1)===d1)k--}idx=k;update();return}
+ idx=(idx+dn+HOURS.length)%HOURS.length;update()}
 document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
 slider.oninput=()=>{idx=+slider.value;update()};
 const playBtn=document.getElementById('play');
