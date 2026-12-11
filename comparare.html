@@ -142,7 +142,7 @@ const send=(p,m)=>{try{p.fr.contentWindow.postMessage(Object.assign({dst:'harti-
 const all=m=>active().forEach(p=>send(p,m));
 const others=(p,m)=>active().forEach(q=>{if(q!==p)send(q,m)});
 window.addEventListener('message',e=>{const m=e.data;if(!m||m.src!=='harti-meteo')return;const p=paneOf(e.source);if(!p)return;
- if(m.type==='ready'){const runSwitch=!!(p.wantRun&&m.run===p.wantRun),isNew=!p.info||(!runSwitch&&(p.info.name!==m.name||p.info.run!==m.run));p.info=m;if(m.runs&&p.model!=='anm'){const R=m.runs;[...p.relEl.options].forEach((o,i)=>{const r=R[i];o.disabled=!r;o.textContent=r?(i?'rularea −'+i:'ultima')+' · '+r.slice(6,8)+'.'+r.slice(4,6)+' '+r.slice(8,10)+' UTC':(i?'rularea −'+i:'ultima')+' (încă nu există)'})}if(slimOn||layout>2)send(p,{type:'slim',on:true});p.meta.textContent='rularea '+m.runLabel+(m.runs&&p.model!=='anm'&&rels[p.n]>=m.runs.length?' · rularea −'+rels[p.n]+' nu există încă (istoricul se adună)':'');
+ if(m.type==='ready'){const runSwitch=!!(p.wantRun&&m.run===p.wantRun),isNew=!p.info||(!runSwitch&&(p.info.name!==m.name||p.info.run!==m.run));p.info=m;if(m.runs&&p.model!=='anm'){const R=m.runs;[...p.relEl.options].forEach((o,i)=>{const r=R[i];o.disabled=!r;o.textContent=r?(i?'rularea −'+i:'ultima')+' · '+r.slice(6,8)+'.'+r.slice(4,6)+' '+r.slice(8,10)+' UTC':(i?'rularea −'+i:'ultima')+' (încă nu există)'})}if(slimOn||layout>2)send(p,{type:'slim',on:true});send(p,{type:'opt',o:{optSt:p.model==='anm'}});p.meta.textContent='rularea '+m.runLabel+(m.runs&&p.model!=='anm'&&rels[p.n]>=m.runs.length?' · rularea −'+rels[p.n]+' nu există încă (istoricul se adună)':'');
   if(runSwitch){p.wantRun=null;if(built){sendOpts();apply()}return}
   if(built&&isNew){built=false;build(true);return}build()}
  if(m.type==='view'&&document.getElementById('syncMap').checked)others(p,m);
@@ -153,7 +153,7 @@ function build(force){const act=active();if(built||(!force&&!act.every(p=>p.info
  const vars=[],seen=new Map();
  for(const p of have)for(const v of p.info.vars){if(!v)continue;if(!seen.has(v.id)){seen.set(v.id,{...v,in:new Set()});vars.push(seen.get(v.id))}seen.get(v.id).in.add(p.model)}
  const models=[...new Set(have.map(p=>p.model))];
- const groups={sfc:document.createElement('optgroup'),zi:document.createElement('optgroup'),ua:document.createElement('optgroup')};groups.sfc.label='La sol';groups.zi.label='Observații ANM';groups.ua.label='Altitudine';
+ const groups={sfc:document.createElement('optgroup'),zi:document.createElement('optgroup'),ua:document.createElement('optgroup')};groups.sfc.label='La sol';groups.zi.label='Valori zilnice (maxime, minime, sume): la ANM măsurate, la modele prognozate';groups.ua.label='Altitudine';
  for(const v of vars){const o=document.createElement('option');o.value=v.id;o.dataset.ua=v.ua?'1':'';o.dataset.acc=v.acc?'1':'';
   const miss=models.filter(k=>k!=='anm'&&!v.in.has(k)).map(k=>MODELS[k].name);
   o.textContent=v.lab+(miss.length?'  (lipsește: '+miss.join(', ')+')':'');(groups[v.grp]||groups.sfc).appendChild(o)}
@@ -172,7 +172,7 @@ function apply(){if(!times.length)return;boxes();slider.value=ti;document.getEle
  autoRuns();all({type:'set',var:par.value,lev:+lev.value,pint:pint.value,valid:times[ti]})}
 function showState(p){const st=p.state,i=p.info;if(!st||!i)return;if(p.sec.classList.contains('nodata'))return;
  const diff=Math.round((st.valid-times[ti])/3600e3);
- if(p.model==='anm'){const dd=new Date(Math.floor((st.valid-6*3600e3)/864e5)*864e5);p.meta.textContent='ziua '+new Intl.DateTimeFormat('ro-RO',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'}).format(dd)+(Math.abs(st.valid-times[ti])>12*3600e3?' · cea mai apropiată zi':'')+' · valori măsurate';return}
+ if(p.model==='anm'){const daily=['tx','tn','p24','wx','gx'].includes(par.value);p.meta.textContent=daily?'ziua '+new Intl.DateTimeFormat('ro-RO',{timeZone:'Etc/GMT-2',weekday:'short',day:'numeric',month:'short'}).format(new Date(st.valid))+' (00–24, ora standard a României)'+(Math.abs(st.valid-times[ti])>12*3600e3?' · cea mai apropiată zi':'')+' · valori măsurate':fmt.format(new Date(st.valid))+(Math.abs(st.valid-times[ti])>1800e3?' · cea mai apropiată oră':'')+' · valori măsurate';return}
  p.meta.textContent=fmt.format(new Date(st.valid))+' (+'+String(st.h).padStart(2,'0')+'h)'+(diff?' · cel mai apropiat':'')+' · rulare '+i.run.slice(6,8)+'.'+i.run.slice(4,6)+' '+i.run.slice(8,10)+' UTC'+(anmMode()?' (aleasă automat: cea mai recentă dinaintea momentului)':(i.runs&&rels[p.n]>=i.runs.length?' · −'+rels[p.n]+' nu există încă':''))}
 par.onchange=apply;lev.onchange=apply;pint.onchange=apply;
 slider.oninput=()=>{ti=+slider.value;apply()};
@@ -189,7 +189,9 @@ let slimOn=false;
 togB.onclick=()=>setSlim(!bars[0].classList.contains('hid'));
 try{if(localStorage.getItem('cmpslim'))setSlim(true)}catch(e){}
 const optEls=[...document.querySelectorAll('[data-o]')];
-function sendOpts(){const o={};for(const el of optEls)o[el.dataset.o]=el.type==='checkbox'?el.checked:el.value;all({type:'opt',o})}
+function sendOpts(){const o={};for(const el of optEls)o[el.dataset.o]=el.type==='checkbox'?el.checked:el.value;all({type:'opt',o});
+ // valorile măsurate la stații doar pe harta „ANM înregistrat”; hărțile modelelor arată doar prognoza lor
+ active().forEach(p=>send(p,{type:'opt',o:{optSt:p.model==='anm'}}))}
 function optLabels(){document.getElementById('c-opacv').textContent=document.getElementById('c-opac').value+'%';document.getElementById('c-exagv').textContent=(+document.getElementById('c-exag').value)+'×'}
 for(const el of optEls){el.addEventListener(el.type==='range'?'input':'change',()=>{optLabels();sendOpts()})}
 document.getElementById('three').onchange=e=>all({type:'mode3d',on:e.target.checked});

@@ -130,8 +130,8 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
 <main>
   <aside>
     <div class="grp" id="vars"><h2>La sol</h2></div>
-    <div class="grp" id="varsD"><h2>Observații ANM</h2>
-      <label class="tg"><input type="checkbox" id="optSt" checked> Valori înregistrate la stații ANM</label></div>
+    <div class="grp" id="varsD"><h2>Valori zilnice</h2>
+      <label class="tg"><input type="checkbox" id="optSt" checked> Valori înregistrate la stații ANM<span id="stNote" style="color:#c98a2b;font-size:12px"></span></label></div>
     <div class="grp" id="intbox"><h2>Interval precipitații</h2>
       <div class="row"><label for="pint">Pe</label><select id="pint"><option value="pas">pasul modelului (automat)</option><option value="6">6 ore</option><option value="12">12 ore</option><option value="24">24 ore</option><option value="tot">total de la start</option></select></div>
     </div>
@@ -530,17 +530,20 @@ async function refreshLayers(){if(!map||!map.getSource('wx')||!lastField)return;
  const wm=windMode.value,arrOn=!!cur.arrows&&wm==='arrows'&&(cur.arrows==='ua'||!!(cur.arrows==='g'?d.ug:d.u));ARROW_TIERS.forEach(([s])=>setVis('arr'+s,arrOn));
  if(cur.arrows&&wm==='flow'){const a=cur.arrows;if(a==='ua')flowSet(curAux&&curAux.u,curAux&&curAux.v);else flowSet(a==='g'?d.ug:d.u,a==='g'?d.vg:d.v)}else flowSet(null,null);
  if(arrOn){const a=cur.arrows;map.getSource('arr').setData(a==='ua'?arrowPoints(curAux.u,curAux.v):perHour(d,'_arr'+a,()=>arrowPoints(a==='g'?d.ug:d.u,a==='g'?d.vg:d.v)))}
- refreshSt();
- const valOn=optCities.checked&&cur.acc!=='pt'&&!((cur.daily||OBS)&&document.getElementById('optSt').checked);setVis('vals',valOn);setVis('vals-pt',valOn);
- if(valOn)map.getSource('vals').setData({type:'FeatureCollection',features:STATIONS.map(([n,lon,lat,z])=>{const v=sample(lastField,lon,lat);return {type:'Feature',properties:{t:v==null||v<-1e8||v>1e8?'':fmtv(v,cur),n},geometry:{type:'Point',coordinates:[lon,lat]}}})})}
+ // valorile înregistrate: când caseta e bifată se arată măsurătorile ANM (dacă există pentru ora/ziua aleasă) în locul
+ // valorilor modelului; când nu există încă măsurători (ore viitoare), modelul rămâne afișat și se spune de ce
+ refreshSt().then(nst=>{const sel=document.getElementById('optSt').checked,nt=document.getElementById('stNote');
+  if(nt)nt.textContent=sel&&!nst?' — încă nu există măsurători pentru ora sau ziua aleasă':'';
+  const valOn=optCities.checked&&cur.acc!=='pt'&&!(sel&&nst>0);setVis('vals',valOn);setVis('vals-pt',valOn);
+  if(valOn)map.getSource('vals').setData({type:'FeatureCollection',features:STATIONS.map(([n,lon,lat,z])=>{const v=sample(lastField,lon,lat);return {type:'Feature',properties:{t:v==null||v<-1e8||v>1e8?'':fmtv(v,cur),n},geometry:{type:'Point',coordinates:[lon,lat]}}})})})}
 let OBS_ST=null,obsStP=null;
 function loadObsSt(){if(!obsStP)obsStP=loadScript(OBS_BASE+'stations.js?t='+Math.floor(Date.now()/6e5)).then(()=>{OBS_ST=window.OBS_ST||null}).catch(()=>{OBS_ST=null});return obsStP}
 const ST_KEY={tx:'tx',tn:'tn',p24:'r',wx:'wx',gx:'gx'};
 function stFeatures(){if(!document.getElementById('optSt').checked)return [];const arr=stArr();if(!arr)return [];
  return OBS_ST.st.map((s,n)=>{const v=arr[n];if(v==null)return null;const col=colorOf(curScale,v);
   return {type:'Feature',properties:{t:(cur.dec?dc(v,cur.dec):String(Math.round(v))),c:`rgb(${col[0]},${col[1]},${col[2]})`,n:s[1]},geometry:{type:'Point',coordinates:[s[2],s[3]]}}}).filter(Boolean)}
-async function refreshSt(){if(!map||!map.getSource('st'))return;if((cur.daily||HKEY(cur))&&document.getElementById('optSt').checked)await loadObsSt();
- const fs=stFeatures();map.getSource('st').setData({type:'FeatureCollection',features:fs});setVis('st',fs.length>0);setVis('st-lbl',fs.length>0)}
+async function refreshSt(){if(!map||!map.getSource('st'))return 0;if((cur.daily||HKEY(cur))&&document.getElementById('optSt').checked)await loadObsSt();
+ const fs=stFeatures();map.getSource('st').setData({type:'FeatureCollection',features:fs});setVis('st',fs.length>0);setVis('st-lbl',fs.length>0);return fs.length}
 function stNear(lon,lat){const arr=stArr();if(!arr)return null;
  let best=null,bd=25;OBS_ST.st.forEach((s,n)=>{if(arr[n]==null)return;const d=Math.hypot((s[2]-lon)*KX*111,(s[3]-lat)*111);if(d<bd){bd=d;best=[s[1],arr[n],d]}});return best}
 function sample(f,lon,lat){const i=Math.round((lon-G.lon0)/G.dlon),j=Math.round((lat-G.lat0)/G.dlat);if(i<0||j<0||i>=W||j>=H)return null;return f[j*W+i]}
