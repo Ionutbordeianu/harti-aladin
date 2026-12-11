@@ -146,7 +146,7 @@ window.addEventListener('message',e=>{const m=e.data;if(!m||m.src!=='harti-meteo
   if(runSwitch){p.wantRun=null;if(built){sendOpts();apply()}return}
   if(built&&isNew){built=false;build(true);return}build()}
  if(m.type==='view'&&document.getElementById('syncMap').checked)others(p,m);
- if(m.type==='mg'||m.type==='tip'||m.type==='tiphide'||m.type==='hov'||m.type==='hovhide')others(p,m);
+ if(m.type==='mg'||m.type==='mgtab'||m.type==='tip'||m.type==='tiphide'||m.type==='hov'||m.type==='hovhide')others(p,m);
  if(m.type==='state'){p.state=m;showState(p)}});
 function build(force){const act=active();if(built||(!force&&!act.every(p=>p.info)))return;const have=act.filter(p=>p.info);if(!have.length)return;built=true;
  const keep=par.value;par.innerHTML='';lev.innerHTML='';

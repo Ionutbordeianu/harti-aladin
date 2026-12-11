@@ -778,7 +778,7 @@ let missingVar=null;
 window.addEventListener('message',async e=>{const m=e.data;if(!m||m.dst!=='harti-meteo')return;
  if(m.type==='view'&&map){remoteView=true;try{map.jumpTo({center:m.center,zoom:m.zoom,bearing:m.bearing,pitch:m.pitch})}finally{remoteView=false}}
  if(m.type==='mg')openMeteogram(m.lon,m.lat);
- if(m.type==='closemg')closeMeteogram();
+ if(m.type==='closemg')closeMeteogram(); if(m.type==='mgtab'&&SND_OK)sndSetTab(m.t);
  if(m.type==='mode3d')setMode(!!m.on);
  if(m.type==='tip'){tipAt={lon:m.lon,lat:m.lat};showTipAt(m.lon,m.lat)}
  if(m.type==='tiphide')hideTip();
@@ -1010,7 +1010,7 @@ function sndSetTab(t){sndTab=t;for(const b of document.querySelectorAll('#mgtabs
 function sndOnTime(){if(mgPanel.style.display!=='none'&&(sndTab==='snd'||sndTab==='s3d'))sndShow()}
 function sndOnPoint(lon,lat){sndPt={lon,lat};if(sndTab==='snd'||sndTab==='s3d')sndShow()}
 (function(){if(!SND_OK){const t=document.getElementById('mgtabs');if(t)t.style.display='none';return}
- for(const b of document.querySelectorAll('#mgtabs button'))b.onclick=()=>sndSetTab(b.dataset.t);
+ for(const b of document.querySelectorAll('#mgtabs button'))b.onclick=()=>{sndSetTab(b.dataset.t);if(EMBED)post({type:'mgtab',t:b.dataset.t})};
  const c=document.getElementById('sndc');c.onpointermove=e=>{const r=c.getBoundingClientRect();sndDraw(e.clientY-r.top,e.clientX-r.left)};c.onpointerleave=()=>sndDraw();c.onpointerdown=c.onpointermove;
  window.addEventListener('resize',()=>{if(sndTab==='snd')sndDraw()})})();
 
