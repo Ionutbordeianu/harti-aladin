@@ -119,7 +119,7 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
   .mapwrap{min-height:58vh}
 }
 #mgpanel header #mgfull{margin-left:auto;font-size:17px}
-#mgpanel.full{position:fixed;inset:0;max-height:none;z-index:60;border-top:0}
+#mgpanel.full{position:fixed;inset:0;max-height:none;z-index:60;border-top:0;background:#0f1418}
 #mgpanel.full #mgwrap,#mgpanel.full #sndwrap{flex:1 1 auto;overflow-y:auto}
 .embed-root #mgfull{display:none}
 #sndzoom{display:flex;gap:4px;align-items:center;width:100%;font-size:12px;color:var(--muted)}
@@ -288,7 +288,7 @@ const CVV=CV_OK?[
  {id:'ctt',lab:'Total Totals',u:'°C',dec:0,cv:true,cvx:'tt',sc:CVSC([-99,40,44,48,50,52,55,58],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[200,50,170,1],[120,40,160,1]])},
  {id:'csh',lab:'Forfecare 0–6 km',u:'km/h',dec:0,cv:true,cvx:'sh',sc:CVSC([0,20,36,54,72,90,108],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[165,35,150,1]])},
  {id:'clr',lab:'Gradient termic 850–500 hPa',u:'°C/km',dec:1,cv:true,cvx:'lr',sc:CVSC([-99,5,5.5,6,6.5,7,7.5,8],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[235,235,140,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[200,50,170,1]])}
-]:[];
+].filter(v=>v.cvx!=='sh'||Math.min(...META.levels)<=400):[];   // forfecarea 0–6 km cere niveluri peste 6 km (ALARO are doar până la 500 hPa)
 {const ic=VARS.findIndex(v=>v.id==='cape');VARS.splice(ic>=0?ic+1:VARS.length,0,...CVV)}
 const ACC={pr:{key:'pr',lab:'Precipitații'},cv:{key:'cr',lab:'Averse'},sn:{key:'sn',lab:'Ninsoare'},pt:{key:'pr'}};
 function satField(d){const n=W*H,o=new Float32Array(n);
