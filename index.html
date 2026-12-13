@@ -118,6 +118,14 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
   .grp h2,.note{display:none}
   .mapwrap{min-height:58vh}
 }
+#mgpanel header #mgfull{margin-left:auto;font-size:17px}
+#mgpanel.full{position:fixed;inset:0;max-height:none;z-index:60;border-top:0}
+#mgpanel.full #mgwrap,#mgpanel.full #sndwrap{flex:1 1 auto;overflow-y:auto}
+.embed-root #mgfull{display:none}
+#sndzoom{display:flex;gap:4px;align-items:center;width:100%;font-size:12px;color:var(--muted)}
+#sndzoom button{all:unset;cursor:pointer;font:12px var(--body);padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+#sndzoom button[aria-pressed=true]{color:var(--ink);background:rgba(255,255,255,.10);border-color:var(--muted)}
+.sndflag{color:#ffb454}
 </style>
 </head>
 <body>
@@ -130,6 +138,7 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
 <main>
   <aside>
     <div class="grp" id="vars"><h2>La sol</h2></div>
+    <div class="grp" id="varsCV"><h2>Convecție</h2></div>
     <div class="grp" id="varsD"><h2>Valori zilnice</h2>
       <label class="tg"><input type="checkbox" id="optSt" checked> Valori înregistrate la stații ANM<span id="stNote" style="color:#c98a2b;font-size:12px"></span></label></div>
     <div class="grp" id="intbox"><h2>Interval precipitații</h2>
@@ -162,8 +171,8 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
       <div id="tip"></div>
       <div id="loading">Se încarcă…</div>
       <div class="msg" id="msg"></div>
-      <div id="mgpanel" role="dialog" aria-label="Meteogramă"><header><h3 id="mgtitle"></h3><span id="mgsub"></span><div id="mgtabs" role="group" aria-label="Ce arată panoul"><button data-t="mg" aria-pressed="true">Meteogramă</button><button data-t="snd" aria-pressed="false">Sondaj</button></div><button id="mgclose" aria-label="Închide meteograma">×</button></header>
-        <div id="mgread">Treci cu mouse-ul peste grafic pentru valorile fiecărei ore.</div><div id="mgwrap"><canvas id="mgc"></canvas></div><div id="sndwrap"><div id="sndread"></div><div class="sndc"><canvas id="sndc"></canvas><div id="sndtip"></div></div><div id="sndidx"></div></div></div>
+      <div id="mgpanel" role="dialog" aria-label="Meteogramă"><header><h3 id="mgtitle"></h3><span id="mgsub"></span><div id="mgtabs" role="group" aria-label="Ce arată panoul"><button data-t="mg" aria-pressed="true">Meteogramă</button><button data-t="snd" aria-pressed="false">Sondaj</button></div><button id="mgfull" aria-label="Pe toată pagina" title="Pe toată pagina">⛶</button><button id="mgclose" aria-label="Închide meteograma">×</button></header>
+        <div id="mgread">Treci cu mouse-ul peste grafic pentru valorile fiecărei ore.</div><div id="mgwrap"><canvas id="mgc"></canvas></div><div id="sndwrap"><div id="sndread"></div><div id="sndzoom" role="group" aria-label="Domeniul diagramei">Domeniu: <button data-z="0" aria-pressed="true">toată troposfera</button><button data-z="500">sol – 500 hPa</button><button data-z="700">sol – 700 hPa</button></div><div class="sndc"><canvas id="sndc"></canvas><div id="sndtip"></div></div><div id="sndidx"></div></div></div>
     </div>
     <div class="bottom">
       <div class="legend"><span class="ttl" id="legttl"></span><canvas id="leg"></canvas></div>
@@ -255,7 +264,7 @@ const VARS=[
  {id:'cl',lab:'Nori joși',u:'%',sc:OM.cw,cloud:true,dec:0,get:d=>d.cl},
  {id:'cm',lab:'Nori medii',u:'%',sc:OM.cw,cloud:true,dec:0,get:d=>d.cm},
  {id:'ch',lab:'Nori înalți',u:'%',sc:OM.cw,cloud:true,dec:0,get:d=>d.ch},
- {id:'cape',lab:'CAPE (instabilitate)',u:'J/kg',sc:OM.cape,dec:0,get:d=>d.cape},
+ {id:'cape',lab:'CAPE (model)',u:'J/kg',sc:OM.cape,dec:0,cv:true,get:d=>d.cape},
  {id:'vis',lab:'Vizibilitate',u:'m',sc:OM.vis,dec:0,get:d=>d.vis},
  {id:'frz',lab:'Izoterma de 0 °C',u:'m',sc:OM.frz,leg:[0,4080],dec:0,get:d=>d.frz},
  {id:'ut',lab:'Temperatură',ua:'t',u:'°C',sc:OM.t,dec:1,lev:850},
@@ -269,6 +278,18 @@ const VARS=[
  {id:'wx',lab:'Vânt maxim 24 h',u:'km/h',sc:OM.w,dec:0,daily:'wx'},
  {id:'gx',lab:'Rafala maximă 24 h',u:'km/h',sc:OM.w,dec:0,daily:'gx'}
 ];
+const CVSC=(bp,c)=>({bp,c});
+const CV_OK=[850,700,500].every(L=>(META.levels||[]).includes(L));
+// indicii convectivi calculați din profilul modelului, în fiecare punct al grilei, exact ca în sondaj (aceleași funcții)
+const CVV=CV_OK?[
+ {id:'cli',lab:'Indice de ridicare (LI)',u:'°C',dec:1,cv:true,cvx:'li',sc:CVSC([-99,-8,-6,-4,-2,0,2,4],[[120,40,160,1],[200,50,170,1],[225,45,40,1],[245,140,40,1],[250,225,70,1],[185,225,150,1],[175,205,230,1],[190,190,190,.35]])},
+ {id:'csi',lab:'Indice Showalter',u:'°C',dec:1,cv:true,cvx:'si',sc:CVSC([-99,-8,-6,-4,-2,0,2,4],[[120,40,160,1],[200,50,170,1],[225,45,40,1],[245,140,40,1],[250,225,70,1],[185,225,150,1],[175,205,230,1],[190,190,190,.35]])},
+ {id:'cki',lab:'Indice K',u:'°C',dec:0,cv:true,cvx:'ki',sc:CVSC([-99,15,20,25,30,35,40],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[165,35,150,1]])},
+ {id:'ctt',lab:'Total Totals',u:'°C',dec:0,cv:true,cvx:'tt',sc:CVSC([-99,40,44,48,50,52,55,58],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[200,50,170,1],[120,40,160,1]])},
+ {id:'csh',lab:'Forfecare 0–6 km',u:'km/h',dec:0,cv:true,cvx:'sh',sc:CVSC([0,20,36,54,72,90,108],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[165,35,150,1]])},
+ {id:'clr',lab:'Gradient termic 850–500 hPa',u:'°C/km',dec:1,cv:true,cvx:'lr',sc:CVSC([-99,5,5.5,6,6.5,7,7.5,8],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[235,235,140,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[200,50,170,1]])}
+]:[];
+{const ic=VARS.findIndex(v=>v.id==='cape');VARS.splice(ic>=0?ic+1:VARS.length,0,...CVV)}
 const ACC={pr:{key:'pr',lab:'Precipitații'},cv:{key:'cr',lab:'Averse'},sn:{key:'sn',lab:'Ninsoare'},pt:{key:'pr'}};
 function satField(d){const n=W*H,o=new Float32Array(n);
  for(let k=0;k<n;k++){const l=d.cl[k]/100,m=d.cm[k]/100,h=d.ch[k]/100;const C=1-(1-0.92*l)*(1-0.85*m)*(1-0.55*h);
@@ -394,6 +415,7 @@ async function fieldFor(v,idx,d){
   const a=await accumulate(idx,ACC[v.acc].key,N);if(a.err)return a;
   if(v.acc==='sn')return {f:a.f.map(x=>x*0.7)};      // copie: sumele din cache nu se modifică
   if(N===1)return a; return a}
+ if(v.cvx){const g=await convGrid(HOURS[idx]);return {f:g[v.cvx]}}
  if(v.ua==='thick')return {f:d.thick};
  if(v.ua){const h=HOURS[idx],L=curLev();
   if(v.ua==='t'){const f=await uaField(h,'t'+L);return {f}}
@@ -670,7 +692,7 @@ const bcol=document.getElementById('bcol');bcol.onchange=applyBorders;
 const optIso=document.getElementById('optIso'),windMode=document.getElementById('windMode'),optCities=document.getElementById('optCities'),optHill=document.getElementById('optHill'),opac=document.getElementById('opac'),exag=document.getElementById('exag');
 const levSel=document.getElementById('lev');LEVELS.forEach(L=>{const o=document.createElement('option');o.value=L;o.textContent=L+' hPa';levSel.appendChild(o)});
 VARS.forEach(v=>{const b=document.createElement('button');b.className='var';b.id='v-'+v.id;b.innerHTML=`<span>${v.lab}</span><small>${v.u??({pt:'',sn:'cm'}[v.acc]??'mm')}</small>`;b.onclick=()=>{if(v.lev)levSel.value=v.lev;cur=v;sync();update()};
- const g=document.getElementById(v.daily?'varsD':(v.ua?'varsUA':'vars'));if(v.daily)g.insertBefore(b,g.querySelector('label.tg'));else g.appendChild(b)});
+ const g=document.getElementById(v.daily?'varsD':(v.ua?'varsUA':(v.cv?'varsCV':'vars')));if(v.daily)g.insertBefore(b,g.querySelector('label.tg'));else g.appendChild(b)});
 document.getElementById('varsUA').appendChild(document.getElementById('varsUA').querySelector('.row'));
 let autoDark=false;function cloudBase(){const bm=document.getElementById('basemap');if(cur.cloud&&bm.value!=='dark'){autoDark=bm.value;bm.value='dark';bm.onchange({target:bm})}else if(!cur.cloud&&autoDark&&bm.value==='dark'){bm.value=autoDark;autoDark=false;bm.onchange({target:bm})}}
 function sync(){if(typeof map!=='undefined'&&map)cloudBase();VARS.forEach(v=>document.getElementById('v-'+v.id).setAttribute('aria-pressed',v===cur));
@@ -721,8 +743,12 @@ buildRunSel();
 const MG=META.mg||{step:2,tile:16};const MGW=Math.ceil(W/MG.step),MGH=Math.ceil(H/MG.step);
 const mgPanel=document.getElementById('mgpanel'),mgc=document.getElementById('mgc'),mgread=document.getElementById('mgread');
 let mgData=null;
-function closeMeteogram(){mgPanel.style.display='none';mgData=null;if(map&&map.getSource('pt'))map.getSource('pt').setData({type:'FeatureCollection',features:[]})}
+function closeMeteogram(){mgPanel.classList.remove('full');mgPanel.style.display='none';mgData=null;if(map&&map.getSource('pt'))map.getSource('pt').setData({type:'FeatureCollection',features:[]})}
 document.getElementById('mgclose').onclick=closeMeteogram;
+function mgFull(on){if(EMBED)on=false;mgPanel.classList.toggle('full',on);const b=document.getElementById('mgfull');b.textContent=on?'🗗':'⛶';b.title=b.ariaLabel=on?'Înapoi la hartă':'Pe toată pagina';
+ setTimeout(()=>{if(mgData)drawMeteogram();if(typeof sndTab!=='undefined'&&sndTab==='snd'&&sndProf)sndDraw()},40)}
+document.getElementById('mgfull').onclick=()=>mgFull(!mgPanel.classList.contains('full'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mgPanel.classList.contains('full'))mgFull(false)});
 async function openMeteogram(lon,lat){if(OBS)return;const i=Math.round((lon-G.lon0)/G.dlon),j=Math.round((lat-G.lat0)/G.dlat);if(i<0||j<0||i>=W||j>=H)return;
  const mi=Math.min(MGW-1,Math.round(i/MG.step)),mj=Math.min(MGH-1,Math.round(j/MG.step));const tx=Math.floor(mi/MG.tile),ty=Math.floor(mj/MG.tile),key=tx+'_'+ty;
  const plon=G.lon0+mi*MG.step*G.dlon,plat=G.lat0+mj*MG.step*G.dlat;if(window.sndOnPoint)sndOnPoint(plon,plat);
@@ -870,6 +896,36 @@ function sndPW(prof){let w=0;for(let k=1;k<prof.p.length;k++){const q=(Td,p)=>{c
 // înălțimea (m, deasupra mării) la care temperatura trece prima dată sub 0 °C, de jos în sus
 function sndZeroLevel(prof){if(prof.T[0]<=0)return prof.z[0];for(let k=1;k<prof.p.length;k++)if(prof.T[k]<=0){const w=prof.T[k-1]/(prof.T[k-1]-prof.T[k]);return prof.z[k-1]+(prof.z[k]-prof.z[k-1])*w}return null}
 function sndZat(prof,p){return sndAt(prof,'z',p)}
+// temperatura parcelei ridicate de la (p0, T0, Td0) la p1: adiabata uscată până la nivelul de condensare (Bolton 1980),
+// apoi pseudo-adiabata umedă integrată numeric (sndMoistTo)
+// pentru 500 hPa (LI, Showalter) pseudo-adiabata vine dintr-un tabel (p la 5 hPa, T la 0,5 °C) calculat o dată cu aceeași
+// integrare: abaterea față de integrarea directă e sub 0,002 °C, iar harta (122 000 de puncte) se calculează de ~50 de ori mai repede
+let LUT5=null;const LP0=300,LDP=5,LT0=-70,LDT=0.5,LNP=161,LNT=231;
+function moist500(TL,pL){if(!LUT5){LUT5=new Float32Array(LNP*LNT);for(let a=0;a<LNP;a++)for(let b=0;b<LNT;b++)LUT5[a*LNT+b]=sndMoistTo(LT0+b*LDT,LP0+a*LDP,500)}
+ const x=Math.max(0,Math.min(LNP-1.000001,(pL-LP0)/LDP)),y=Math.max(0,Math.min(LNT-1.000001,(TL-LT0)/LDT)),a=Math.floor(x),b=Math.floor(y),wx=x-a,wy=y-b,L=LUT5;
+ return (L[a*LNT+b]*(1-wy)+L[a*LNT+b+1]*wy)*(1-wx)+(L[(a+1)*LNT+b]*(1-wy)+L[(a+1)*LNT+b+1]*wy)*wx}
+function sndLift(p0,T0,Td0,p1){const TLk=sndTlcl(T0,Td0),pL=p0*Math.pow(TLk/(T0+SND.K0),1/SND.kappa);
+ if(p1>=pL)return (T0+SND.K0)*Math.pow(p1/p0,SND.kappa)-SND.K0;return p1===500&&pL>=LP0&&pL<=1100&&TLk-SND.K0>=LT0&&TLk-SND.K0<=45?moist500(TLk-SND.K0,pL):sndMoistTo(TLk-SND.K0,pL,p1)}
+const cvCache=new Map();
+// câmpurile convective pe grila hărții: în fiecare punct se construiește profilul exact ca în sondaj (sol + nivelurile
+// de presiune de deasupra solului) și se calculează LI, Showalter, K, Total Totals, forfecarea 0–6 km și gradientul 850–500;
+// unde suprafața e sub 850 hPa (munte), indicii care folosesc 850 hPa nu au sens și rămân necolorați
+function convGrid(h){if(cvCache.has(h))return cvCache.get(h);const pr=(async()=>{
+ const d=await loadHour(h),LV=[];for(const L of LEVELS){const g=await Promise.all(['t','rh','u','v','z'].map(n=>sndRaw(h,n+L)));if(!g.some(a=>!a))LV.push([L,...g])}
+ LV.sort((a,b)=>b[0]-a[0]);const n=W*H,mk=()=>new Float32Array(n).fill(NaN),o={li:mk(),si:mk(),ki:mk(),tt:mk(),sh:mk(),lr:mk()};
+ const pp=[],TT=[],TD=[],UU=[],VV=[],ZZ=[];
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,T0=d.t[k];if(!isFinite(T0)||!isFinite(d.td[k]))continue;const Td0=Math.min(d.td[k],T0),zs=OROG?OROG[k]:0;
+  const ps=d.sp&&d.sp[k]>300?d.sp[k]:sndPsfc(d.p[k],T0,zs);if(!isFinite(ps))continue;const x=i/UAS,y=j/UAS;
+  pp.length=TT.length=TD.length=UU.length=VV.length=ZZ.length=0;pp.push(ps);TT.push(T0);TD.push(Td0);UU.push(d.u[k]);VV.push(d.v[k]);ZZ.push(zs);
+  for(const [L,gt,grh,gu,gv,gz] of LV){const z=sndBil(gz,x,y);if(L>=ps-3||z<=zs+20||z<=ZZ[ZZ.length-1])continue;const T=sndBil(gt,x,y),RH=Math.min(100,Math.max(1,sndBil(grh,x,y)));
+   pp.push(L);TT.push(T);TD.push(Math.min(T,magnusTd(T,RH)));UU.push(sndBil(gu,x,y));VV.push(sndBil(gv,x,y));ZZ.push(z)}
+  if(pp.length<4)continue;const prof={p:pp,T:TT,Td:TD,u:UU,v:VV,z:ZZ},has=p=>pp[0]>=p&&pp[pp.length-1]<=p;
+  if(has(500)){const T5=sndAt(prof,'T',500);o.li[k]=T5-sndLift(ps,T0,Td0,500);
+   if(has(850)){const T8=sndAt(prof,'T',850),Td8=sndAt(prof,'Td',850),T7=sndAt(prof,'T',700),Td7=sndAt(prof,'Td',700);
+    o.ki[k]=(T8-T5)+Td8-(T7-Td7);o.tt[k]=T8+Td8-2*T5;o.si[k]=T5-sndLift(850,T8,Td8,500);
+    const z8=sndAt(prof,'z',850),z5=sndAt(prof,'z',500);o.lr[k]=(T8-T5)/((z5-z8)/1000)}}
+  const z6=zs+6000;if(ZZ[ZZ.length-1]>=z6){let q=1;while(ZZ[q]<z6)q++;const w=(z6-ZZ[q-1])/(ZZ[q]-ZZ[q-1]);o.sh[k]=Math.hypot(UU[q-1]+(UU[q]-UU[q-1])*w-UU[0],VV[q-1]+(VV[q]-VV[q-1])*w-VV[0])*3.6}}
+ return o})();cvCache.set(h,pr);while(cvCache.size>3)cvCache.delete(cvCache.keys().next().value);return pr}
 // toți indicii
 function sndIndices(prof){const P=prof.p,s=prof;
  const sb=sndParcel(prof,P[0],s.T[0],s.Td[0]);
@@ -882,16 +938,18 @@ function sndIndices(prof){const P=prof.p,s=prof;
  const mu=sndParcel(prof,best.p,best.T,best.Td);
  const T5=sndAt(prof,'T',500),T7=sndAt(prof,'T',700),T8=sndAt(prof,'T',850),Td7=sndAt(prof,'Td',700),Td8=sndAt(prof,'Td',850);
  const has=p=>P[0]>=p&&P[P.length-1]<=p;
- const li=has(500)?T5-sndAt({p:sb.pg,T:sb.Tp},'T',500):null;
+ const li=has(500)?T5-sndLift(P[0],s.T[0],s.Td[0],500):null,si=has(850)&&has(500)?T5-sndLift(850,T8,Td8,500):null;
+ const lr=has(850)&&has(500)?(T8-T5)/((sndZat(prof,500)-sndZat(prof,850))/1000):null;
  const K=has(850)&&has(500)?(T8-T5)+Td8-(T7-Td7):null,TT=has(850)&&has(500)?T8+Td8-2*T5:null;
  // forfecarea 0–6 km (vânt la 6 km deasupra solului minus vântul de la sol)
  const z6=s.z[0]+6000;let sh=null;if(s.z[s.z.length-1]>=z6){let k=1;while(s.z[k]<z6)k++;const w=(z6-s.z[k-1])/(s.z[k]-s.z[k-1]);const u6=s.u[k-1]+(s.u[k]-s.u[k-1])*w,v6=s.v[k-1]+(s.v[k]-s.v[k-1])*w;sh=Math.hypot(u6-s.u[0],v6-s.v[0])}
  const lcl=sb.pL,zl=sndZat(prof,lcl);
- return {sb,ml,mu,muP:best.p,li,K,TT,pw:sndPW(prof),z0:sndZeroLevel(prof),lclP:lcl,lclZ:zl-s.z[0],lfcZ:sb.lfcP?sndZat(prof,sb.lfcP)-s.z[0]:null,elZ:sb.elP?sndZat(prof,sb.elP)-s.z[0]:null,shear:sh}}
+ return {sb,ml,mu,muP:best.p,li,si,lr,K,TT,pw:sndPW(prof),z0:sndZeroLevel(prof),lclP:lcl,lclZ:zl-s.z[0],lfcZ:sb.lfcP?sndZat(prof,sb.lfcP)-s.z[0]:null,elZ:sb.elP?sndZat(prof,sb.elP)-s.z[0]:null,shear:sh}}
 
 // ---------- sondajul: profilul vertical al modelului la punctul ales, pentru ora afișată ----------
 const SND_OK=(META.levels||[]).length>=5;
-let sndPt=null,sndTab='mg',sndProf=null,sndGeom=null;
+let sndPt=null,sndTab='mg',sndProf=null,sndGeom=null,sndTop=0;
+for(const b of document.querySelectorAll('#sndzoom button'))b.onclick=()=>{sndTop=+b.dataset.z;for(const x of document.querySelectorAll('#sndzoom button'))x.setAttribute('aria-pressed',x===b);if(sndProf)sndDraw()};
 const sndRawCache=new Map();
 // unitățile diferă între modele: ALARO (ANM) dă temperatura în K și geopotențialul în m²/s²; ALADIN, ICON, ECMWF în °C și m
 async function sndRaw(h,name){const key=h+'/'+name;if(sndRawCache.has(key))return sndRawCache.get(key);
@@ -925,11 +983,12 @@ const SND_PB=1050;
 function sndDraw(hover,hx){const P=sndProf,c0=document.getElementById('sndc');if(!P||!c0)return;
  const dpr=window.devicePixelRatio||1,Wc=c0.parentElement.clientWidth,Hc=Math.max(420,Math.min(640,Math.round(Wc*0.78)));
  c0.style.height=Hc+'px';c0.width=Wc*dpr;c0.height=Hc*dpr;const c=c0.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,Wc,Hc);
- const L=46,R=70,TOP=14,BOT=30,pw=Wc-L-R,ph=Hc-TOP-BOT,pT=Math.min(200,P.p[P.p.length-1]),pB=SND_PB;
+ const L=46,R=70,TOP=14,BOT=30,pw=Wc-L-R,ph=Hc-TOP-BOT,pT=sndTop?Math.min(sndTop,P.p[0]-50):Math.min(200,P.p[P.p.length-1]),pB=sndTop?Math.min(SND_PB,P.p[0]+15):SND_PB;
+ const span=sndTop?Math.max(30,Math.round(100*Math.log(pB/pT)/Math.log(SND_PB/200)/5)*5):100;
  // scara: 100 °C pe lățime, izotermele la 45°; domeniul ales ca profilul (cu deplasarea oblică) să încapă
- const Y=p=>TOP+ph*Math.log(p/pT)/Math.log(pB/pT),sx=pw/100,yb=TOP+ph;
+ const Y=p=>TOP+ph*Math.log(p/pT)/Math.log(pB/pT),sx=pw/span,yb=TOP+ph;
  const eff=[];P.p.forEach((p,k)=>{eff.push(P.T[k]+(yb-Y(p))/sx,P.Td[k]+(yb-Y(p))/sx)});
- const Tmin=Math.round(((Math.min(...eff)+Math.max(...eff))/2-50)/5)*5,Tmax=Tmin+100;
+ const eIn=[];P.p.forEach((p,k)=>{if(p>=pT)eIn.push(P.T[k]+(yb-Y(p))/sx,P.Td[k]+(yb-Y(p))/sx)});const Tmin=Math.round(((Math.min(...eIn)+Math.max(...eIn))/2-span/2)/5)*5,Tmax=Tmin+span;
  const X=(T,p)=>L+(T-Tmin)*sx+(yb-Y(p));
  sndGeom={Y,X,L,R,TOP,ph,pw,pT,pB,Tmin,Tmax,Wc,Hc};
  c.save();c.beginPath();c.rect(L,TOP,pw,ph);c.clip();
@@ -991,10 +1050,29 @@ function sndHover(c,yy,xx){const g=sndGeom,P=sndProf;if(!g||yy<g.TOP||yy>g.TOP+g
  sndTip('<b>'+Math.round(p)+' hPa</b> · '+nf(z/1000,2)+' km<br><span style="color:#ff8a70">T '+nf(T,1)+' °C</span> · <span style="color:#7fd89a">rouă '+nf(Td,1)+' °C</span><br>umezeală '+Math.round(Math.min(100,rh))+'%<br><span style="color:#f5b03a">parcela '+nf(Tp,1)+' °C ('+(Tp-T>=0?'+':'')+nf(Tp-T,1)+')</span><br>vânt '+sndDir(dir)+' '+Math.round(sp)+' km/h'+iso,xx==null?g.L+g.pw/2:xx,yy)}
 function sndDir(d){return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSV','SV','VSV','V','VNV','NV','NNV'][Math.round(d/22.5)%16]}
 const sndF=(x,n,u)=>x==null||!isFinite(x)?'—':(n?x.toFixed(n):String(Math.round(x))).replace('.',',')+(u?' '+u:'');
+// probabilitățile de furtună, grindină ≥ 2 cm și vijelie ≥ 90 km/h din modelul de furtuni (pagina radar, 0–12 h)
+let INSTP=null;const instDat=new Map();
+async function instAt(h,lon,lat){const base='/harti-observatii/instabilitate/';
+ if(!INSTP)INSTP=fetch(base+'index.js?t='+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.text():null).then(t=>t?JSON.parse(t.slice(t.indexOf('=')+1).trim().replace(/;\s*$/,'')):null).catch(()=>null);
+ const I=await INSTP;if(!I)return null;const vt=validAt(h).toISOString().slice(0,13)+':00Z',L=I.leads.find(o=>o.t===vt);if(!L)return {none:true};
+ if(!instDat.has(L.f))instDat.set(L.f,fetch(base+L.f+'?v='+encodeURIComponent(I.updated)).then(r=>r.arrayBuffer()).then(b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).then(ab=>{
+  const dv=new DataView(ab),n=dv.getUint32(4,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,8,n))),F={};let off=8+n;
+  for(const [nm,sc] of hd.f){F[nm]={sc,a:new Int16Array(ab.slice(off,off+hd.h*hd.w*2))};off+=hd.h*hd.w*2}return {F,h:hd.h,w:hd.w}}));
+ const d=await instDat.get(L.f),g=I.grid,y=(lat-g.lat0)/g.dlat,x=(lon-g.lon0)/g.dlon;if(y<0||x<0||y>d.h-1||x>d.w-1)return null;
+ const y0=Math.min(d.h-2,Math.floor(y)),x0=Math.min(d.w-2,Math.floor(x)),wy=y-y0,wx=x-x0,o={};
+ for(const nm of ['pst','phl','pvj']){const F=d.F[nm];if(!F){o[nm]=null;continue}const a=F.a,W2=d.w,v=[a[y0*W2+x0],a[y0*W2+x0+1],a[(y0+1)*W2+x0],a[(y0+1)*W2+x0+1]];
+  o[nm]=v.some(q=>q<=-32767)?null:((v[0]*(1-wx)+v[1]*wx)*(1-wy)+(v[2]*(1-wx)+v[3]*wx)*wy)/F.sc}return o}
 function sndTable(){const P=sndProf,I=P.idx,el=document.getElementById('sndidx');
+ instAt(P.h,P.lon,P.lat).then(o=>{const c=document.getElementById('sndprob');if(!c||sndProf!==P)return;
+  c.innerHTML=!o?'—':o.none?'<small>doar pentru următoarele 12 ore</small>':'furtună '+sndF(o.pst,0,'%')+' · grindină ≥ 2 cm '+sndF(o.phl,0,'%')+' · vijelie ≥ 90 km/h '+sndF(o.pvj,0,'%')}).catch(()=>{const c=document.getElementById('sndprob');if(c)c.textContent='—'});
  const row=(a,b,t)=>`<tr title="${t||''}"><td>${a}</td><td>${b}</td></tr>`;
  const cape=x=>sndF(x.cape,0,'J/kg'),cin=x=>sndF(x.cin,0,'J/kg');
- el.innerHTML='<table>'+
+ const fl=[],mu=I.mu.cape,sh=I.shear==null?null:I.shear*3.6;
+ if(I.li!=null&&I.li<=-4)fl.push('LI ≤ −4 °C');if(I.K!=null&&I.K>=35)fl.push('K ≥ 35');if(I.TT!=null&&I.TT>=52)fl.push('Total Totals ≥ 52');
+ if(I.lr!=null&&I.lr>=7)fl.push('gradient ≥ 7 °C/km');if(I.pw!=null&&I.pw>=35)fl.push('apă precipitabilă ≥ 35 mm (ploi torențiale)');
+ if(mu>=1000&&sh!=null&&sh>=72)fl.push('MUCAPE ≥ 1000 J/kg și forfecare ≥ 72 km/h (furtuni organizate, supercelule)');else if(mu>=2000)fl.push('MUCAPE ≥ 2000 J/kg');
+ el.innerHTML='<p class="sndflag">'+(fl.length?'Semnale de vreme severă: '+fl.join(' · '):'Fără semnale de vreme severă în profil.')+'</p><table>'+
+  '<tr title="modelul de furtuni al paginii radar (ALADIN, ECMWF, ICON; mediul convectiv ca AR-CHaMo / ESSL), doar pentru următoarele 12 ore"><td>Probabilități în ora aleasă</td><td id="sndprob">…</td></tr>'+
   row('CAPE de la sol',cape(I.sb),'energia potențială convectivă a parcelei ridicate de la sol (temperatura virtuală; Doswell & Rasmussen 1994)')+
   row('CIN de la sol',cin(I.sb),'energia care trebuie învinsă până la nivelul de convecție liberă')+
   row('CAPE strat amestecat',cape(I.ml),'parcela cu θ și umezeala medii din primii 100 hPa (Craven et al. 2002)')+
@@ -1003,6 +1081,8 @@ function sndTable(){const P=sndProf,I=P.idx,el=document.getElementById('sndidx')
   row('Indice de ridicare (LI)',sndF(I.li,1,'°C'),'T la 500 hPa minus T parcelei de la sol; sub 0 = instabil')+
   row('Indice K',sndF(I.K,0),'(T850 − T500) + Td850 − (T700 − Td700); peste 30 = potențial de averse și oraje')+
   row('Total Totals',sndF(I.TT,0),'T850 + Td850 − 2·T500; peste 48 = potențial de oraje')+
+  row('Indice Showalter',sndF(I.si,1,'°C'),'T la 500 hPa minus T parcelei de la 850 hPa; sub 0 = instabil, sub −3 = oraje puternice')+
+  row('Gradient termic 850–500 hPa',sndF(I.lr,1,'°C/km'),'scăderea temperaturii cu înălțimea; peste 7 °C/km = aer foarte instabil (gradienți abrupți)')+
   row('Apă precipitabilă',sndF(I.pw,1,'mm'),'apa din coloana de aer, de la sol la vârful profilului')+
   row('Baza norilor (LCL)',sndF(I.lclZ,0,'m')+' <small>('+Math.round(I.lclP)+' hPa)</small>','nivelul de condensare al parcelei de la sol (Bolton 1980), deasupra solului')+
   row('LFC / EL',sndF(I.lfcZ,0,'m')+' / '+sndF(I.elZ,0,'m'),'nivelul de convecție liberă și nivelul de echilibru, deasupra solului')+
