@@ -298,6 +298,7 @@ const VARS=[
  {id:'sn',lab:'Ninsoare (zăpadă nouă)',acc:'sn',dec:1},
  {id:'snw',lab:'Ninsoare în apă',acc:'snw',dec:1},
  {id:'fz',lab:'Ploaie care îngheață (risc de polei)',acc:'fz',dec:1},
+ {id:'sdw',lab:'Zăpada de pe sol, echivalent în apă (model)',u:'mm',sc:OM.sn,dec:0,get:d=>d.sdw},
  {id:'pt',lab:'Tip precipitații',acc:'pt',dec:0,nearest:true},
  {id:'w',lab:'Vânt la 10 m',u:'km/h',sc:OM.w,dec:0,arrows:'w',get:d=>d.w},
  {id:'g',lab:'Rafale de vânt',u:'km/h',sc:OM.w,dec:0,arrows:'g',get:d=>d.g},
@@ -416,7 +417,7 @@ function loadHour(h){ if(cache.has(h))return cache.get(h);
  const p=(async()=>{const j=await rawHour(h);
   const F={};for(const k in j.f)F[k]=await decode(j.f[k]);const n=W*H,A=()=>new Float32Array(n);
   if(OBS){const o={h,day:j.day,src:j.src||{}};for(const k in F){const a=F[k],mv=(k==='u'||k==='v')?0:-1e9;for(let q=0;q<a.length;q++)if(a[q]<=-98)a[q]=mv;o[k]=a}return o}
-  const o={h,t:F.t2m,td:A(),ta:A(),p:F.mslp,w:A(),g:A(),rh:A(),c:F.tcc,cl:F.lcc,cm:F.mcc,ch:F.hcc,frz:F.frz,thick:F.thick,cape:F.cape,vis:F.vis,pr:F.prectot,cr:A(),sn:F.lssnow,u:F.u10,v:F.v10,p1:j.f.prectot.p1,p2:j.f.prectot.p2};
+  const o={h,t:F.t2m,td:A(),ta:A(),p:F.mslp,w:A(),g:A(),rh:A(),c:F.tcc,cl:F.lcc,cm:F.mcc,ch:F.hcc,frz:F.frz,thick:F.thick,cape:F.cape,sdw:F.sdw||A().fill(-1e9),vis:F.vis,pr:F.prectot,cr:A(),sn:F.lssnow,u:F.u10,v:F.v10,p1:j.f.prectot.p1,p2:j.f.prectot.p2};
   for(let k=0;k<n;k++){const T=F.t2m[k],RH=Math.min(100,Math.max(0,F.rh2m[k])),ws=Math.hypot(F.u10[k],F.v10[k]);
    o.rh[k]=RH;o.td[k]=magnusTd(T,RH);o.ta[k]=T+0.33*(RH/100*6.105*Math.exp(17.27*T/(237.7+T)))-0.70*ws-4.00;
    o.w[k]=ws*3.6;o.g[k]=Math.max(F.gust[k],ws)*3.6;if(o.pr[k]<0)o.pr[k]=0;if(o.sn[k]<0)o.sn[k]=0}
@@ -459,6 +460,7 @@ async function fieldFor(v,idx,d){
   const a=await accumulate(idx,ACC[v.acc].key,N);if(a.err)return a;
   if(v.acc==='fz'&&!a.f.some(x=>x>-1e8))return {err:'Această rulare e mai veche de 19.12.2026 și nu are încă ploaia care îngheață; apare de la rularea următoare.'};
   if(N===1)return a; return a}
+ if(v.id==='sdw'&&!d.sdw.some(x=>x>-1e8))return {err:'Zăpada de pe sol apare de la prima rulare de după 19.12.2026 (sau modelul nu a publicat-o pentru această oră). ALADIN o dă doar ca echivalent în apă (mm), nu în cm.'};
  if(v.cvx){const g=await convGrid(HOURS[idx]);return {f:g[v.cvx]}}
  if(v.ua==='thick')return {f:d.thick};
  if(v.ua){const h=HOURS[idx],L=curLev();

@@ -70,7 +70,10 @@ MG_STEP, MG_TILE = 3, 16
 
 SURF_SRC = ["temperature_2m", "relative_humidity_2m", "wind_speed_10m", "wind_direction_10m",
             "wind_gusts_10m", "pressure_msl", "cloud_cover", "cloud_cover_low", "cloud_cover_mid",
-            "cloud_cover_high", "cape", "visibility"]
+            "cloud_cover_high", "cape", "visibility", "snow_depth_water_equivalent"]
+# zăpada de pe sol (19.12.2026): ALADIN CHMI dă doar echivalentul în apă (mm = kg/m²), fără densitate, deci nu în cm;
+# opțională: dacă lipsește dintr-un fișier, ora respectivă nu are câmpul (pagina îl arată lipsă, nu 0)
+SOFT = {"snow_depth_water_equivalent"}
 ACC_SRC = ["precipitation", "snowfall_water_equivalent"]
 UA_SRC = {"t": "temperature", "z": "geopotential_height", "u": "wind_u_component",
           "v": "wind_v_component", "rh": "relative_humidity"}
@@ -79,7 +82,7 @@ UA_SRC = {"t": "temperature", "z": "geopotential_height", "u": "wind_u_component
 STEP = {"t2m": 0.1, "rh2m": 1, "u10": 0.25, "v10": 0.25, "gust": 0.5, "mslp": 0.1,
         "prectot": 0.02, "lssnow": 0.02, "tcc": 5, "lcc": 5, "mcc": 5, "hcc": 5,
         "cape": 10, "vis": 100, "frz": 50, "thick": 0.5}
-STEP.update({"snc": 0.02, "fzra": 0.02})      # ninsoarea nouă (cm) și ploaia care îngheață (mm), 19.12.2026
+STEP.update({"snc": 0.02, "fzra": 0.02, "sdw": 0.5})      # ninsoarea nouă (cm) și ploaia care îngheață (mm), 19.12.2026
 UA_STEP_BY = {"t": 0.2, "z": 5, "u": 0.5, "v": 0.5, "rh": 2}
 MG_VARS = ["t2m", "rh2m", "u10", "v10", "gust", "mslp", "prectot", "lssnow", "tcc", "lcc", "mcc", "hcc", "frz"]
 
@@ -217,7 +220,13 @@ def read_vars(url, names):
     rd = omfiles.OmFileReader.from_fsspec(fs, url)
     out = {}
     for nm in names:
-        v = rd.get_child_by_name(nm)
+        try:
+            v = rd.get_child_by_name(nm)
+        except Exception:
+            v = None
+        if v is None and nm in SOFT:
+            out[nm] = None
+            continue
         out[nm] = regrid(v[J0:J1, I0:I1])
     return out
 
@@ -317,6 +326,8 @@ def write_hour(tmp, h, f):
     derive_precip_types(f)
     out = {"h": h, "f": {}}
     for name in STEP:
+        if name == "sdw" and f.get("sdw") is None:
+            continue
         k0, st, d = enc_field(f[name], STEP[name])
         out["f"][name] = {"k0": k0, "st": st, "p1": f["p1"], "p2": h, "d": d}
     write_js(os.path.join(tmp, "h%02d.js" % h), "ALARO_DATA", h, out)
@@ -679,6 +690,8 @@ def build_fields(raw, acc, p1, h, zs):
     f["mslp"] = raw["pressure_msl"]
     f["tcc"], f["lcc"], f["mcc"], f["hcc"] = (raw[k] for k in ("cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"))
     f["cape"] = np.clip(raw["cape"], 0, None); f["vis"] = np.clip(raw["visibility"], 0, None)
+    if raw.get("snow_depth_water_equivalent") is not None:
+        f["sdw"] = np.clip(np.asarray(raw["snow_depth_water_equivalent"], np.float64), 0, None).astype(np.float32)
     f["prectot"] = np.clip(sum(acc[k]["precipitation"] for k in range(p1 + 1, h + 1)), 0, None)
     f["lssnow"] = np.clip(sum(acc[k]["snowfall_water_equivalent"] for k in range(p1 + 1, h + 1)), 0, None)
     T = np.stack([raw["temperature_%dhPa" % L] for L in FRZ_LEVELS])
