@@ -154,7 +154,7 @@ body.embed .chips{padding:6px 10px}body.embed .chip{min-width:96px;padding:3px 8
       <label class="tg"><input type="checkbox" id="optSeats" checked> Reședințele de județ</label>
       <label class="tg"><input type="checkbox" id="optHill" checked> Relief umbrit</label>
       <div class="row"><label for="opac">Opacitate</label><input type="range" id="opac" min="20" max="100" step="5" value="75"><b id="opacv">75%</b></div>
-      <div class="row"><label for="bcol">Contur</label><select id="bcol" autocomplete="off"><option value="#111417" selected>negru</option><option value="#ffffff">alb</option><option value="#d6e02a">galben</option><option value="#3fe05a">verde</option></select></div>
+      <div class="row"><label for="bcol">Contur</label><select id="bcol" autocomplete="off"><option value="#111417">negru</option><option value="#ffffff" selected>alb</option><option value="#d6e02a">galben</option><option value="#3fe05a">verde</option></select></div>
       <div class="row"><label for="basemap">Hartă</label><select id="basemap" autocomplete="off"><option value="dark">întunecată</option><option value="positron">luminoasă</option><option value="liberty" selected>detaliată</option></select></div>
     </div>
     <p class="note">Zoom cu rotița sau cu + / −. Localitățile, limitele de județ și apele apar pe măsură ce mărești. Treci cu mouse-ul = valoarea parametrului ales. Click dreapta = toate valorile din punct (Esc sau click închide).</p>
@@ -255,7 +255,9 @@ const VARS=[
  {id:'ta',lab:'Temperatură resimțită',u:'°C',sc:OM.tm,leg:[-30,40],dec:1,get:d=>d.ta},
  {id:'rh',lab:'Umezeală relativă',u:'%',sc:OM.rh,dec:0,get:d=>d.rh},
  {id:'pr',lab:'Precipitații',acc:'pr',dec:1},
- {id:'sn',lab:'Ninsoare',acc:'sn',dec:1},
+ {id:'sn',lab:'Ninsoare (zăpadă nouă)',acc:'sn',dec:1},
+ {id:'snw',lab:'Ninsoare în apă',acc:'snw',dec:1},
+ {id:'fz',lab:'Ploaie care îngheață (risc de polei)',acc:'fz',dec:1},
  {id:'pt',lab:'Tip precipitații',acc:'pt',dec:0,nearest:true},
  {id:'w',lab:'Vânt la 10 m',u:'km/h',sc:OM.w,dec:0,arrows:'w',get:d=>d.w},
  {id:'g',lab:'Rafale de vânt',u:'km/h',sc:OM.w,dec:0,arrows:'g',get:d=>d.g},
@@ -290,7 +292,7 @@ const CVV=CV_OK?[
  {id:'clr',lab:'Gradient termic 850–500 hPa',u:'°C/km',dec:1,cv:true,cvx:'lr',sc:CVSC([-99,5,5.5,6,6.5,7,7.5,8],[[190,190,190,.35],[175,215,245,1],[130,200,130,1],[235,235,140,1],[250,225,70,1],[245,150,45,1],[225,50,40,1],[200,50,170,1]])}
 ].filter(v=>v.cvx!=='sh'||Math.min(...META.levels)<=400):[];   // forfecarea 0–6 km cere niveluri peste 6 km (ALARO are doar până la 500 hPa)
 {const ic=VARS.findIndex(v=>v.id==='cape');VARS.splice(ic>=0?ic+1:VARS.length,0,...CVV)}
-const ACC={pr:{key:'pr',lab:'Precipitații'},cv:{key:'cr',lab:'Averse'},sn:{key:'sn',lab:'Ninsoare'},pt:{key:'pr'}};
+const ACC={pr:{key:'pr',lab:'Precipitații'},cv:{key:'cr',lab:'Averse'},sn:{key:'sc',lab:'Ninsoare'},snw:{key:'sn',lab:'Ninsoare în apă'},fz:{key:'fz',lab:'Ploaie care îngheață'},pt:{key:'pr'}};
 function satField(d){const n=W*H,o=new Float32Array(n);
  for(let k=0;k<n;k++){const l=d.cl[k]/100,m=d.cm[k]/100,h=d.ch[k]/100;const C=1-(1-0.92*l)*(1-0.85*m)*(1-0.55*h);
   const s=l+m+h,Rc=s>0?(0.97*l+0.86*m+0.62*h)/s:0.9;o[k]=Math.min(1,Rc*C)}return o}
@@ -328,7 +330,7 @@ async function dailyField(key,i){const a=dayStart(i),b=dayEnd(a),ck=key+a;if(day
  const r={f:out,note:'din pașii modelului'+(gap>3600e3?' (până la '+Math.round(gap/3600e3)+' h)':' (orari)')+(full?'':' · zi parțială')};dayCache.set(ck,r);return r}
 function effScale(v,f){if(v.dyn)return divScale(f);if(v.acc){const n=intN();if(v.acc==='pt')return PTYPE_SC;if(v.acc==='sn')return OM.sn;return n===1?OM.pr:OM.ps}
  if(v.ua==='z')return zScale(curLev());return v.sc}
-function effUnit(v){if(v.acc==='pt')return '';if(v.acc==='sn')return 'cm';if(v.acc)return intN()===1?'mm/h':'mm';return v.u}
+function effUnit(v){if(v.acc==='pt')return '';if(v.acc==='sn')return 'cm';if(v.acc==='snw')return intN()===1?'l/m²/h':'l/m²';if(v.acc)return intN()===1?'mm/h':'mm';return v.u}
 function effLeg(v){if(v.ua==='t')return TLEG[curLev()];if(v.acc==='sn')return [0,30];return v.leg}
 const curLev=()=>+document.getElementById('lev').value;
 
@@ -354,8 +356,10 @@ function cacheHour(h,p){cache.set(h,p);while(cache.size>6)cache.delete(cache.key
 // la cumulări se decodează doar câmpul necesar (0,5 MB pe oră), nu toată ora
 const accCache=new Map();
 function accField(h,key){const K=key+'@'+h;if(accCache.has(K))return accCache.get(K);
- const src={pr:'prectot',sn:'lssnow',cr:'crain'}[key];
- const p=(async()=>{const j=await rawHour(h);const f=await decode(j.f[src]);for(let q=0;q<f.length;q++)if(f[q]<0)f[q]=0;return f})();
+ const src={pr:'prectot',sn:'lssnow',cr:'crain',sc:'snc',fz:'fzra'}[key];
+ const p=(async()=>{const j=await rawHour(h);
+  if(!j.f[src]){if(key==='sc'){const w=await decode(j.f.lssnow);for(let q=0;q<w.length;q++)w[q]=Math.max(0,w[q])*0.7;return w}if(key==='fz')return new Float32Array(W*H).fill(-1e9)}
+  const f=await decode(j.f[src]);for(let q=0;q<f.length;q++)if(f[q]<0)f[q]=0;return f})();
  accCache.set(K,p);p.catch(()=>accCache.delete(K));while(accCache.size>60)accCache.delete(accCache.keys().next().value);return p}
 // valorile zilnice: doar câmpul necesar (temperatura, vântul, rafala), nu toată ora
 function dayOne(h,key){const K=key+'#'+h;if(accCache.has(K))return accCache.get(K);
@@ -413,7 +417,7 @@ async function fieldFor(v,idx,d){
   if(v.acc==='pt'){const a=await accumulate(idx,'pr',N);if(a.err)return a;const s=await accumulate(idx,'sn',N);const out=new Float32Array(W*H);
    for(let k=0;k<out.length;k++){const pr=a.f[k];if(pr<0.1*Math.min(nn,3)){out[k]=0;continue}const fr=Math.min(1,s.f[k]/pr);out[k]=fr>0.8?3:(fr>0.2?2:1)}return {f:out,aux:a.f}}
   const a=await accumulate(idx,ACC[v.acc].key,N);if(a.err)return a;
-  if(v.acc==='sn')return {f:a.f.map(x=>x*0.7)};      // copie: sumele din cache nu se modifică
+  if(v.acc==='fz'&&!a.f.some(x=>x>-1e8))return {err:'Această rulare e mai veche de 19.12.2026 și nu are încă ploaia care îngheață; apare de la rularea următoare.'};
   if(N===1)return a; return a}
  if(v.cvx){const g=await convGrid(HOURS[idx]);return {f:g[v.cvx]}}
  if(v.ua==='thick')return {f:d.thick};

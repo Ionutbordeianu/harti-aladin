@@ -79,6 +79,7 @@ UA_SRC = {"t": "temperature", "z": "geopotential_height", "u": "wind_u_component
 STEP = {"t2m": 0.1, "rh2m": 1, "u10": 0.25, "v10": 0.25, "gust": 0.5, "mslp": 0.1,
         "prectot": 0.02, "lssnow": 0.02, "tcc": 5, "lcc": 5, "mcc": 5, "hcc": 5,
         "cape": 10, "vis": 100, "frz": 50, "thick": 0.5}
+STEP.update({"snc": 0.02, "fzra": 0.02})      # ninsoarea nouă (cm) și ploaia care îngheață (mm), 19.12.2026
 UA_STEP_BY = {"t": 0.2, "z": 5, "u": 0.5, "v": 0.5, "rh": 2}
 MG_VARS = ["t2m", "rh2m", "u10", "v10", "gust", "mslp", "prectot", "lssnow", "tcc", "lcc", "mcc", "hcc", "frz"]
 
@@ -288,7 +289,32 @@ def freezing_level(t2m, zs, T, Z):
     return res.astype(np.float32)
 
 
+
+def derive_precip_types(f):
+    """câmpuri derivate pentru pagină (19.12.2026):
+       snc  = ninsoarea nouă în cm = apa căzută ca zăpadă (kg/m²) / densitatea zăpezii proaspete (kg/m³) × 100;
+              densitatea după schema de zăpadă a ECMWF (HTESSEL; Dutra et al. 2010, J. Hydrometeor. 11, 899–916):
+              ρ = max(50, 109 + 6·(Ta − 273,16) + 26·√U10), limitată la 450 kg/m³ (Ta la 2 m, U10 vântul la 10 m)
+       fzra = ploaia (precipitații − ninsoare) căzută cu temperatura la 2 m ≤ 0 °C: estimarea riscului de polei
+              (modelul nu dă direct ploaia care îngheață); temperatura e cea de la sfârșitul intervalului"""
+    get = (lambda k: f[k]["v"]) if isinstance(f.get("prectot"), dict) else (lambda k: f[k])
+    t = np.asarray(get("t2m"), np.float64)
+    tk = t if float(np.nanmedian(t)) > 150 else t + 273.15
+    U = np.hypot(np.asarray(get("u10"), np.float64), np.asarray(get("v10"), np.float64))
+    rho = np.clip(109.0 + 6.0 * (tk - 273.16) + 26.0 * np.sqrt(np.maximum(U, 0.0)), 50.0, 450.0)
+    sn = np.clip(np.asarray(get("lssnow"), np.float64), 0, None)
+    pr = np.clip(np.asarray(get("prectot"), np.float64), 0, None)
+    snc = (sn * 100.0 / rho).astype(np.float32)
+    fz = np.where(tk <= 273.15, np.clip(pr - sn, 0, None), 0.0).astype(np.float32)
+    if isinstance(f.get("prectot"), dict):
+        f["snc"] = {"v": snc, "p1": f["prectot"]["p1"], "p2": f["prectot"]["p2"]}
+        f["fzra"] = {"v": fz, "p1": f["prectot"]["p1"], "p2": f["prectot"]["p2"]}
+    else:
+        f["snc"] = snc; f["fzra"] = fz
+
+
 def write_hour(tmp, h, f):
+    derive_precip_types(f)
     out = {"h": h, "f": {}}
     for name in STEP:
         k0, st, d = enc_field(f[name], STEP[name])
