@@ -97,13 +97,17 @@ const MODELS={
  aladin:{name:'ALADIN',who:'ČHMÚ · 2,3 km',col:'#7cc4f0',local:'../HartiAladin4/index.html',web:'https://ionutbordeianu.github.io/harti-aladin/'},
  icon:{name:'ICON-EU',who:'DWD · 7 km (+126…180h global 13 km) → 2,3 km',col:'#b49cf5',local:'../HartiICON/index.html',web:'https://ionutbordeianu.github.io/harti-icon/'},
  anm:{name:'ANM înregistrat',who:'stații + grid ANM 1 km',col:'#111417',local:'../HartiObservatii/index.html',web:'https://ionutbordeianu.github.io/harti-observatii/'},
- ecmwf:{name:'ECMWF IFS',who:'ECMWF · 9 km → rafinat 2,3 km',col:'#5fd39a',local:'../HartiECMWF/index.html',web:'https://ionutbordeianu.github.io/harti-ecmwf/'}};
+ ecmwf:{name:'ECMWF IFS',who:'ECMWF · 9 km → rafinat 2,3 km',col:'#5fd39a',local:'../HartiECMWF/index.html',web:'https://ionutbordeianu.github.io/harti-ecmwf/'},
+ // modelele IMGW (Polonia): hărțile IMGW pe clase de culoare (valorile la cursor sunt intervale); fără istoric de rulări
+ imgw_alaro:{name:'ALARO IMGW',who:'IMGW · 4 km · clase de culoare',col:'#e07a5f',imgw:true,local:'../HartiObservatii/imgw.html?model=alaro',web:'https://ionutbordeianu.github.io/harti-observatii/imgw.html?model=alaro'},
+ imgw_arome:{name:'AROME IMGW',who:'IMGW · 2 km · clase de culoare · fără sudul țării',col:'#c9a227',imgw:true,local:'../HartiObservatii/imgw.html?model=arome',web:'https://ionutbordeianu.github.io/harti-observatii/imgw.html?model=arome'},
+ imgw_icon:{name:'ICON IMGW',who:'IMGW · 2,5 km · clase de culoare · fără sudul țării',col:'#9b7bd4',imgw:true,local:'../HartiObservatii/imgw.html?model=icon',web:'https://ionutbordeianu.github.io/harti-observatii/imgw.html?model=icon'}};
 const DEF=['alaro','aladin','icon','ecmwf'];
 let layout=2,sel=DEF.slice();
 try{const s=JSON.parse(localStorage.getItem('cmpcfg')||'null');if(s&&Array.isArray(s.sel)&&s.sel.length===4&&s.sel.every(k=>MODELS[k])){sel=s.sel;layout=[1,2,3,4].includes(s.layout)?s.layout:2}}catch(e){}
 const gridEl=document.getElementById('grid'),P=[];
 let rels=[0,0,0,0];try{const q=JSON.parse(localStorage.getItem('cmprels')||'null');if(Array.isArray(q)&&q.length===4)rels=q.map(x=>Math.max(0,Math.min(3,+x||0)))}catch(e){}
-const srcOf=(k,rel,run,t)=>{const m=MODELS[k];return (LOCAL?m.local+'?embed=1':m.web+'?embed=1')+(run&&k!=='anm'?'&run='+run:(rel&&k!=='anm'?'&rel='+rel:''))+(t?'&t='+t:'')+'&v='+Math.floor(Date.now()/6e4)};
+const srcOf=(k,rel,run,t)=>{const m=MODELS[k],b=LOCAL?m.local:m.web,hist=k!=='anm'&&!m.imgw;return b+(b.includes('?')?'&':'?')+'embed=1'+(run&&hist?'&run='+run:(rel&&hist?'&rel='+rel:''))+(t?'&t='+t:'')+'&v='+Math.floor(Date.now()/6e4)};
 /* comparare cu ANM: fiecare model folosește automat cea mai recentă rulare care acoperă momentul observat
    (o prognoză emisă înaintea momentului, nu o rulare pornită după el), iar axa timpului e cea a observațiilor */
 const runStart=r=>Date.UTC(+r.slice(0,4),+r.slice(4,6)-1,+r.slice(6,8),+r.slice(8,10));
@@ -113,7 +117,7 @@ function pickRun(p,valid){const i=p.info;if(!i||!i.runs||!i.runs.length||!i.time
  for(const r of i.runs){const t0=runStart(r);if(valid>=t0+3600e3&&valid<=t0+span)return r}
  return null}
 function autoRuns(){if(!anmMode())return;const v=times[ti];
- for(const p of active()){if(p.model==='anm'||!p.info)continue;const r=pickRun(p,v);
+ for(const p of active()){if(p.model==='anm'||!p.info||MODELS[p.model].imgw)continue;const r=pickRun(p,v);
   p.sec.classList.toggle('nodata',!r);
   if(!r){p.meta.textContent='nicio rulare din istoric (ultimele '+p.info.runs.length+') nu acoperă acest moment';p.meta.classList.add('warn');continue}
   p.meta.classList.remove('warn');
@@ -132,7 +136,7 @@ const par=document.getElementById('par'),lev=document.getElementById('lev'),pint
 const active=()=>P.filter(p=>p.n<layout);
 function save(){try{localStorage.setItem('cmpcfg',JSON.stringify({layout,sel}));localStorage.setItem('cmprels',JSON.stringify(rels))}catch(e){}}
 function load(p){const k=sel[p.n];p.model=k;p.info=null;p.state=null;const m=MODELS[k];p.selEl.value=k;p.dot.style.background=m.col;p.who.textContent=m.who;p.meta.textContent='se încarcă…';
- p.fr.title='Harta '+m.name;p.relEl.value=String(rels[p.n]);p.relEl.style.display=k==='anm'?'none':'';p.wantRun=null;p.sec.classList.remove('nodata');p.fr.src=srcOf(k,rels[p.n]);built=false;clearTimeout(load.t);load.t=setTimeout(()=>{if(!built&&active().some(q=>q.info))build(true)},20000)}
+ p.fr.title='Harta '+m.name;p.relEl.value=String(rels[p.n]);p.relEl.style.display=(k==='anm'||m.imgw)?'none':'';p.wantRun=null;p.sec.classList.remove('nodata');p.fr.src=srcOf(k,rels[p.n]);built=false;clearTimeout(load.t);load.t=setTimeout(()=>{if(!built&&active().some(q=>q.info))build(true)},20000)}
 function setLayout(n){layout=n;gridEl.dataset.n=n;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n));
  for(const p of P){const on=p.n<n;p.sec.classList.toggle('off',!on);if(on&&!p.model)load(p);if(!on&&p.model){p.fr.src='about:blank';p.model=null;p.info=null}}
  save();all({type:'slim',on:slimOn||n>2});built=false;build(!active().every(p=>p.info))}
@@ -165,7 +169,7 @@ function build(force){const act=active();if(built||(!force&&!act.every(p=>p.info
  slider.max=times.length-1;const now=Date.now();
  if(anmP){let k=times.length-1;const lim=Date.now()-45*60e3;while(k>0&&times[k]>lim)k--;if(keepT&&keepT<=lim)k=times.reduce((b,t,i)=>Math.abs(t-keepT)<Math.abs(times[b]-keepT)?i:b,0);ti=k}
  else ti=Math.max(0,times.findIndex(t=>t>=(keepT||now)));
- for(const p of have)if(p.model!=='anm')p.relEl.style.display=anmP?'none':'';
+ for(const p of have)if(p.model!=='anm'&&!MODELS[p.model].imgw)p.relEl.style.display=anmP?'none':'';
  apply();sendOpts()}
 function boxes(){const o=par.selectedOptions[0];document.getElementById('levBox').style.display=o&&o.dataset.ua?'flex':'none';document.getElementById('intBox').style.display=o&&o.dataset.acc?'flex':'none'}
 function apply(){if(!times.length)return;boxes();slider.value=ti;document.getElementById('when').textContent=fmt.format(new Date(times[ti]))+(anmMode()?' · observat':'');
@@ -173,6 +177,7 @@ function apply(){if(!times.length)return;boxes();slider.value=ti;document.getEle
 function showState(p){const st=p.state,i=p.info;if(!st||!i)return;if(p.sec.classList.contains('nodata'))return;
  const diff=Math.round((st.valid-times[ti])/3600e3);
  if(p.model==='anm'){const daily=['tx','tn','p24','wx','gx'].includes(par.value);p.meta.textContent=daily?'ziua '+new Intl.DateTimeFormat('ro-RO',{timeZone:'Etc/GMT-2',weekday:'short',day:'numeric',month:'short'}).format(new Date(st.valid))+(['tx','tn'].includes(par.value)?' (00–24 UTC)':' (00–24, ora standard a României)')+(Math.abs(st.valid-times[ti])>12*3600e3?' · cea mai apropiată zi':'')+' · valori măsurate':fmt.format(new Date(st.valid))+(Math.abs(st.valid-times[ti])>1800e3?' · cea mai apropiată oră':'')+' · valori măsurate';return}
+ if(MODELS[p.model].imgw){p.meta.textContent=fmt.format(new Date(st.valid))+(st.h!=null?' (+'+String(Math.round(st.h)).padStart(2,'0')+'h)':'')+(diff?' · cel mai apropiat':'')+(st.run?' · rulare '+new Intl.DateTimeFormat('ro-RO',{timeZone:'UTC',day:'2-digit',month:'2-digit',hour:'2-digit'}).format(new Date(st.run)).replace(',','')+' UTC':'')+' · valori din clase IMGW'+(st.missing?' · '+(st.reason||'fără date'):'');return}
  p.meta.textContent=fmt.format(new Date(st.valid))+' (+'+String(st.h).padStart(2,'0')+'h)'+(diff?' · cel mai apropiat':'')+' · rulare '+i.run.slice(6,8)+'.'+i.run.slice(4,6)+' '+i.run.slice(8,10)+' UTC'+(anmMode()?' (aleasă automat: cea mai recentă dinaintea momentului)':(i.runs&&rels[p.n]>=i.runs.length?' · −'+rels[p.n]+' nu există încă':''))}
 par.onchange=apply;lev.onchange=apply;pint.onchange=apply;
 slider.oninput=()=>{ti=+slider.value;apply()};
